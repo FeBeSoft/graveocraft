@@ -1,0 +1,7 @@
+{
+  "_doc": "Langues proposées dans Options › Général. Pour ajouter une langue : copier en.json sous le nom <code>.json, traduire les valeurs (pas les clés), puis l'ajouter ici.",
+  "langs": [
+    { "code": "fr", "name": "Français" },
+    { "code": "en", "name": "English" }
+  ]
+}

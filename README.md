@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/statut-en%20d%C3%A9veloppement-orange" alt="Statut : en développement">
+  <img src="https://img.shields.io/badge/statut-b%C3%AAta-orange" alt="Statut : bêta">
   <img src="https://img.shields.io/badge/Rust-Tauri-blue" alt="Rust / Tauri">
   <img src="https://img.shields.io/badge/licence-GPL--3.0-green" alt="GPL-3.0">
 </p>
@@ -29,14 +29,33 @@ L'interface est indépendante du matériel : chaque programmateur est géré par
 
 <p align="center">
   <img src="images/capture.jpg" alt="Capture de GravéoCraft" width="800"><br>
-  <sub>Version de développement / Development build</sub>
+  <sub>La 0.1.0 bêta / The 0.1.0 beta</sub>
 </p>
 
-## Statut / Status
+## Télécharger / Download
 
-En développement, pas encore diffusé : le code sera publié ici avec la première version utilisable.
+La première bêta, **0.1.0**, est dans les [Releases](https://github.com/FeBeSoft/graveocraft/releases) : un zip pour Windows 11 (64 bits), sans installation. Dézippez tout le dossier et lancez `GraveoCraft.exe`. L'exe n'est pas signé, Windows peut afficher un avertissement au premier lancement.
 
-*In development, not yet released: the source code will be published here with the first usable version.*
+*First beta, Windows 11 64-bit, no installer, unsigned. Interface in French and English.*
+
+## Puces prises en charge / Supported chips
+
+Cette bêta ne programme que les **EEPROM I²C 24Cxx** avec le **TOP853**. La 24C65 a été lue, programmée et vérifiée sur une vraie puce ; les 56 autres références suivent la même méthode, mais n'ont pas encore été essayées. Les EPROM, Flash, microcontrôleurs et GAL de la liste sont marqués « À venir ».
+
+*This beta only handles 24Cxx I²C EEPROMs with the TOP853. The 24C65 has been tested on real hardware; the 56 other part numbers have not been tried yet. Everything else in the list is marked as coming later.*
+
+La [liste complète par familles](https://graveocraft.fe-be.fr/#puces) est sur le site. Si vous essayez une autre 24Cxx, dites-nous si elle passe.
+
+## Compiler / Build
+
+Il faut [Rust](https://rustup.rs) et, sous Windows, les outils C++ de Visual Studio.
+
+```powershell
+cd rust
+.\tools\dist.ps1     # assemble GraveoCraft.exe, le pilote et la bibliothèque dans ..\dist
+```
+
+L'[organisation du code](docs/organisation-du-code.md) explique aussi comment un programmateur s'ajoute sous forme de DLL.
 
 ## Liens / Links
 
@@ -44,7 +63,11 @@ En développement, pas encore diffusé : le code sera publié ici avec la premi�
 - Contact : graveocraft@fe-be.fr
 - Soutien / Support : [Patreon FeBeSoft](https://www.patreon.com/c/FeBeSoft) (le logiciel est et restera gratuit / the software is and will remain free)
 
-Licence prévue / Planned license : GPL-3.0
+## Licence / License
+
+GravéoCraft est sous GPL-3.0 ou ultérieure (fichier [LICENSE](LICENSE)). Les polices Inter et JetBrains Mono sont sous SIL Open Font License 1.1.
+
+TOP853 et TopWin6 appartiennent à leurs propriétaires. GravéoCraft est un projet indépendant ; le protocole a été relevé en observant les échanges USB, à des fins d'interopérabilité.
 
 ## Remerciements / Credits
 

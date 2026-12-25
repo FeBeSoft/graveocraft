@@ -1,0 +1,89 @@
+{
+  "_doc": "Modèles de structure pour la vue hexadécimale. off : décalage en octets depuis le début (ou depuis la fin si \"from\": \"end\", off négatif). type : u8, u16le, u16be, u32le, u32be, ascii, bytes, z80 (décode JP/JR/RET), i8051 (décode LJMP/AJMP/SJMP), x86 (décode JMP). expect : octets attendus en hexadécimal. check sum8zero : la somme de tous les octets doit valoir 00.",
+  "templates": [
+    {
+      "id": "z80-rst", "name": "Z80 - vecteurs RST et NMI",
+      "desc": "Le Z80 démarre en 0000 ; RST n saute en n×8 ; l'interruption non masquable va en 0066 et le mode IM 1 en 0038.",
+      "fields": [
+        { "off": 0, "len": 3, "type": "z80", "label": "RST 00 · démarrage" },
+        { "off": 8, "len": 3, "type": "z80", "label": "RST 08" },
+        { "off": 16, "len": 3, "type": "z80", "label": "RST 10" },
+        { "off": 24, "len": 3, "type": "z80", "label": "RST 18" },
+        { "off": 32, "len": 3, "type": "z80", "label": "RST 20" },
+        { "off": 40, "len": 3, "type": "z80", "label": "RST 28" },
+        { "off": 48, "len": 3, "type": "z80", "label": "RST 30" },
+        { "off": 56, "len": 3, "type": "z80", "label": "RST 38 · interruption IM 1" },
+        { "off": 102, "len": 3, "type": "z80", "label": "NMI (0066)" }
+      ]
+    },
+    {
+      "id": "msx-rom", "name": "MSX - en-tête de cartouche",
+      "desc": "Cartouche MSX : « AB » puis les adresses d'initialisation, de commandes BASIC, de périphérique et de programme BASIC (0000 = inutilisé).",
+      "fields": [
+        { "off": 0, "len": 2, "type": "ascii", "label": "Identifiant", "expect": "4142" },
+        { "off": 2, "len": 2, "type": "u16le", "label": "INIT" },
+        { "off": 4, "len": 2, "type": "u16le", "label": "STATEMENT" },
+        { "off": 6, "len": 2, "type": "u16le", "label": "DEVICE" },
+        { "off": 8, "len": 2, "type": "u16le", "label": "TEXT (BASIC)" },
+        { "off": 10, "len": 6, "type": "bytes", "label": "Réservé" }
+      ]
+    },
+    {
+      "id": "pc-option-rom", "name": "PC - ROM d'extension (BIOS)",
+      "desc": "ROM de carte d'extension PC : 55 AA, taille en blocs de 512 octets, saut vers l'initialisation. La somme de tous les octets doit valoir 00.",
+      "check": "sum8zero",
+      "fields": [
+        { "off": 0, "len": 2, "type": "bytes", "label": "Signature", "expect": "55AA" },
+        { "off": 2, "len": 1, "type": "u8", "label": "Taille (× 512 octets)" },
+        { "off": 3, "len": 3, "type": "x86", "label": "Point d'entrée" },
+        { "off": 24, "len": 2, "type": "u16le", "label": "Pointeur PCI (« PCIR »)" }
+      ]
+    },
+    {
+      "id": "6502-vectors", "name": "6502 / 65C02 - vecteurs (fin de ROM)",
+      "desc": "Les trois vecteurs occupent les six derniers octets de la ROM (FFFA-FFFF dans l'espace du processeur).",
+      "from": "end",
+      "fields": [
+        { "off": -6, "len": 2, "type": "u16le", "label": "NMI" },
+        { "off": -4, "len": 2, "type": "u16le", "label": "RESET" },
+        { "off": -2, "len": 2, "type": "u16le", "label": "IRQ / BRK" }
+      ]
+    },
+    {
+      "id": "8051-vectors", "name": "8051 / AT89 - vecteurs d'interruption",
+      "desc": "Le 8051 démarre en 0000 ; chaque interruption a 8 octets, en général un saut vers sa routine.",
+      "fields": [
+        { "off": 0, "len": 3, "type": "i8051", "label": "Démarrage" },
+        { "off": 3, "len": 3, "type": "i8051", "label": "INT0" },
+        { "off": 11, "len": 3, "type": "i8051", "label": "Timer 0" },
+        { "off": 19, "len": 3, "type": "i8051", "label": "INT1" },
+        { "off": 27, "len": 3, "type": "i8051", "label": "Timer 1" },
+        { "off": 35, "len": 3, "type": "i8051", "label": "Port série" },
+        { "off": 43, "len": 3, "type": "i8051", "label": "Timer 2 (8052)" }
+      ]
+    },
+    {
+      "id": "68000-vectors", "name": "68000 - table des vecteurs",
+      "desc": "Pile initiale puis adresse de démarrage, suivies des vecteurs d'exception (32 bits, poids fort en premier).",
+      "fields": [
+        { "off": 0, "len": 4, "type": "u32be", "label": "Pile initiale (SSP)" },
+        { "off": 4, "len": 4, "type": "u32be", "label": "Démarrage (PC)" },
+        { "off": 8, "len": 4, "type": "u32be", "label": "Erreur de bus" },
+        { "off": 12, "len": 4, "type": "u32be", "label": "Erreur d'adresse" },
+        { "off": 16, "len": 4, "type": "u32be", "label": "Instruction illégale" },
+        { "off": 20, "len": 4, "type": "u32be", "label": "Division par zéro" },
+        { "off": 120, "len": 4, "type": "u32be", "label": "Interruption niveau 6" },
+        { "off": 124, "len": 4, "type": "u32be", "label": "Interruption niveau 7 (NMI)" }
+      ]
+    },
+    {
+      "id": "x86-reset", "name": "8086 - saut de démarrage (fin de ROM)",
+      "desc": "Le 8086 démarre 16 octets avant la fin de l'espace mémoire (FFFF:0000) : on y trouve en général un JMP FAR (EA).",
+      "from": "end",
+      "fields": [
+        { "off": -16, "len": 5, "type": "x86", "label": "Démarrage (FFFF0)" },
+        { "off": -11, "len": 8, "type": "ascii", "label": "Date du BIOS (souvent)" }
+      ]
+    }
+  ]
+}

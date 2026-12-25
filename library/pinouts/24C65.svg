@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240" width="300" height="240" font-family="Arial, sans-serif" font-size="17">
+<rect width="300" height="240" fill="#fff"/>
+<g fill="none" stroke="#111" stroke-width="2">
+<rect x="75" y="15" width="150" height="210" rx="4"/>
+<path d="M138 15a12 12 0 0 0 24 0"/>
+<rect x="55" y="36" width="20" height="18"/><rect x="225" y="36" width="20" height="18"/>
+<rect x="55" y="86" width="20" height="18"/><rect x="225" y="86" width="20" height="18"/>
+<rect x="55" y="136" width="20" height="18"/><rect x="225" y="136" width="20" height="18"/>
+<rect x="55" y="186" width="20" height="18"/><rect x="225" y="186" width="20" height="18"/>
+</g>
+<g fill="#111">
+<text x="48" y="51" text-anchor="end">A0</text><text x="85" y="51">1</text><text x="215" y="51" text-anchor="end">8</text><text x="252" y="51">VCC</text>
+<text x="48" y="101" text-anchor="end">A1</text><text x="85" y="101">2</text><text x="215" y="101" text-anchor="end">7</text><text x="252" y="101">NC</text>
+<text x="48" y="151" text-anchor="end">A2</text><text x="85" y="151">3</text><text x="215" y="151" text-anchor="end">6</text><text x="252" y="151">SCL</text>
+<text x="48" y="201" text-anchor="end">VSS</text><text x="85" y="201">4</text><text x="215" y="201" text-anchor="end">5</text><text x="252" y="201">SDA</text>
+<text x="150" y="126" text-anchor="middle" font-weight="bold" font-size="20" transform="rotate(90 150 120)">24XX65</text>
+</g>
+</svg>

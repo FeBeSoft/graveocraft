@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GravéoCraft</title>
+<link rel="icon" type="image/png" href="img/favicon-32.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"/><path d="M3 7v10a2 2 0 0 0 2 2h13l3-8H7l-3 8"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8V3"/><rect x="7" y="13" width="10" height="8" rx="1"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M5.5 9h2M5.5 13h2M16.5 9h2M16.5 13h2"/></symbol>
+    <symbol id="i-search-chip" viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="1.5"/><path d="M7 1.5v2.5M12 1.5v2.5M1.5 7H4M1.5 12H4"/><circle cx="17" cy="17" r="3.5"/><path d="m19.5 19.5 3 3"/></symbol>
+    <symbol id="i-read" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="9" rx="1.5"/><path d="M8 11v2M12 11v2M16 11v2"/><path d="M12 15v7"/><path d="m8.5 18.5 3.5 3.5 3.5-3.5"/></symbol>
+    <symbol id="i-blank" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2.5"/><path d="M9 12h6"/></symbol>
+    <symbol id="i-erase" viewBox="0 0 24 24"><path d="m7 21-4-4 10.5-10.5a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11 21"/><path d="M7 21h14"/><path d="m9 11 6 6"/></symbol>
+    <symbol id="i-write" viewBox="0 0 24 24"><rect x="5" y="13" width="14" height="9" rx="1.5"/><path d="M8 11v2M12 11v2M16 11v2"/><path d="M12 9V2"/><path d="m8.5 5.5 3.5-3.5 3.5 3.5"/></symbol>
+    <symbol id="i-verify" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-fill" viewBox="0 0 24 24"><path d="m19 11-8-8-8.5 8.5a2 2 0 0 0 0 2.8l5.2 5.2a2 2 0 0 0 2.8 0z"/><path d="M5 2 7 4"/><path d="M21 15s-2 2.2-2 3.5a2 2 0 0 0 4 0C23 17.2 21 15 21 15z"/></symbol>
+    <symbol id="i-goto" viewBox="0 0 24 24"><path d="M4 12h12"/><path d="m12 6 6 6-6 6"/><path d="M20 4v16"/></symbol>
+    <symbol id="i-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/></symbol>
+    <symbol id="i-usb" viewBox="0 0 24 24"><circle cx="12" cy="20" r="2"/><path d="M12 18V3"/><path d="m9 6 3-3 3 3"/><path d="M12 14 7 11V8"/><path d="m12 12 5-3V7"/><rect x="15.5" y="5" width="3" height="2.5"/><circle cx="7" cy="7.5" r="1.3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-cmd" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M18 20h2V8"/></symbol>
+  
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></symbol>
+<symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+<symbol id="i-max" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+<symbol id="i-lib" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><path d="m17 5 4 14"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6"/><path d="M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v4"/></symbol>
+
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><circle cx="12" cy="17.2" r=".6"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+<symbol id="i-mark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+<symbol id="i-serial" viewBox="0 0 24 24"><rect x="3" y="6" width="6" height="12" rx="1"/><rect x="15" y="6" width="6" height="12" rx="1"/><path d="M9 12h6"/><path d="m13 10 2 2-2 2"/><path d="M5 9h2M5 12h2M17 9h2M17 12h2"/></symbol>
+<symbol id="i-insp" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h10M7 17h6"/><path d="M15 7v4"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+<symbol id="i-first" viewBox="0 0 24 24"><path d="m17 6-6 6 6 6"/><path d="M7 6v12"/></symbol>
+<symbol id="i-last" viewBox="0 0 24 24"><path d="m7 6 6 6-6 6"/><path d="M17 6v12"/></symbol>
+<symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h1.5a1.5 1.5 0 0 1 0 3H9v-5M14 16v-5h1.5a2.5 2.5 0 0 1 0 5zM20 11h-2v5"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+<symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24"><circle cx="8.6" cy="7.7" r="3.1"/><path d="M2.5 19.5c0-4 2.6-6.4 6.1-6.4s6.1 2.4 6.1 6.4"/><circle cx="16.8" cy="8.6" r="2.4"/><path d="M16.6 13.2c3 0 4.9 2 4.9 5.2"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.6 3.4 12 2.4 7.7 4.8 4.3 8.6 3.8 12 7.2 15.4 3.8 19.2 4.3 21.6 7.7 20.6 12z"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m7.5 7-5 5 5 5M16.5 7l5 5-5 5M13.8 5l-3.6 14"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <!-- ===== barre du haut ===== -->
+  <header class="top">
+    <div class="brand"><img alt="" src="img/icon-64.png">GravéoCraft</div>
+    <div class="crumb" id="crumb"></div>
+    <span class="grow"></span>
+    <button class="pill off" id="connPill" title="Programmateur"></button>
+    <button class="iconbtn" id="helpBtn" title="Aide (F1)"><svg class="ico"><use href="#i-help"/></svg></button>
+    <button class="iconbtn" id="themeBtn" title="Thème clair / sombre"><svg class="ico"><use href="#i-sun"/></svg></button>
+    <button class="iconbtn" id="optBtn" title="Options"><svg class="ico"><use href="#i-gear"/></svg></button>
+  </header>
+
+  <!-- ===== grosse barre d'icônes ===== -->
+  <nav class="toolbar" aria-label="Opérations" data-help="barre">
+    <div class="tgroup"><span class="glabel">Fichier</span><div class="row">
+      <button class="tb" data-cmd="open" title="Ouvrir un fichier .bin / .hex (Ctrl O)"><svg class="big"><use href="#i-open"/></svg><span class="lbl">Ouvrir</span></button>
+      <div class="tbsplit"><button class="tb" data-cmd="save" title="Enregistrer le tampon (Ctrl S)"><svg class="big"><use href="#i-save"/></svg><span class="lbl">Enregistrer</span></button><button class="tbarrow" id="saveMore" title="Plus d'options d'enregistrement"><svg class="ico" style="width:12px"><use href="#i-down"/></svg></button>
+        <div class="tbmenu" id="saveMenu"><button data-cmd="saveAs">Enregistrer sous…<kbd>Ctrl Maj S</kbd></button><button data-cmd="saveImage">Enregistrer une image GravéoCraft (.gci)…</button><hr><button data-cmd="saveProject">Enregistrer le projet (.gcp)</button><button data-cmd="saveProjectAs">Enregistrer le projet sous…</button><button data-cmd="closeProject" id="closeProj" style="display:none">Fermer le projet</button></div></div>
+      <button class="tb" data-cmd="compareFile" title="Comparer le tampon avec un fichier"><svg class="big"><use href="#i-compare"/></svg><span class="lbl">Comparer</span></button>
+    </div></div>
+    <div class="tgroup"><span class="glabel">Puce</span><div class="row">
+      <button class="tb chipop" data-cmd="identify" data-need="detect" title="Identifier la puce présente (F2)"><svg class="big"><use href="#i-search-chip"/></svg><span class="lbl">Identifier</span></button>
+      <button class="tb primary chipop" data-cmd="read" data-need="read" title="Lire : puce → tampon (F5)"><svg class="big"><use href="#i-read"/></svg><span class="lbl">Lire</span></button>
+      <button class="tb chipop" data-cmd="blank" data-need="read" title="Contrôle vierge (F6)"><svg class="big"><use href="#i-blank"/></svg><span class="lbl">Vierge ?</span></button>
+      <button class="tb danger chipop" data-cmd="erase" data-need="erase" title="Effacer (F7)"><svg class="big"><use href="#i-erase"/></svg><span class="lbl">Effacer</span></button>
+      <button class="tb primary chipop" data-cmd="program" data-need="write" title="Programmer : tampon → puce (F8)"><svg class="big"><use href="#i-write"/></svg><span class="lbl">Programmer</span></button>
+      <button class="tb chipop" data-cmd="verify" data-need="read" title="Vérifier : puce = tampon ? (F9)"><svg class="big"><use href="#i-verify"/></svg><span class="lbl">Vérifier</span></button>
+      <button class="tb go chipop" data-cmd="auto" data-need="write" title="Auto : programmer puis vérifier (F10)"><svg class="big"><use href="#i-auto"/></svg><span class="lbl">Auto</span></button>
+      <button class="tb chipop" data-cmd="serial" data-need="write" title="Programmer en série : un numéro de série différent dans chaque puce"><svg class="big"><use href="#i-serial"/></svg><span class="lbl">Série</span></button>
+    </div></div>
+    <div class="tgroup"><span class="glabel">Tampon</span><div class="row">
+      <button class="tb" data-cmd="fill" title="Remplir le tampon"><svg class="big"><use href="#i-fill"/></svg><span class="lbl">Remplir</span></button>
+      <button class="tb" data-cmd="goto" title="Aller à une adresse (Ctrl G)"><svg class="big"><use href="#i-goto"/></svg><span class="lbl">Aller à</span></button>
+      <button class="tb" data-cmd="find" title="Chercher des octets ou un texte (Ctrl F)"><svg class="big"><use href="#i-find"/></svg><span class="lbl">Chercher</span></button>
+    </div></div>
+    <div class="job idle" id="job" data-help="operations">
+      <div class="l1">
+        <span class="dot" id="jobDot"></span><span class="state" id="jobState">Prêt</span>
+        <span class="meta" id="jobMeta"></span>
+        <span class="grow"></span>
+        <button class="act" id="jobAct" style="display:none"></button>
+        <button class="iconbtn" id="jobCancel" title="Annuler l'opération" style="display:none;width:26px;height:26px"><svg class="ico" style="width:14px"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="bar"><i id="jobBar" style="width:0"></i></div>
+      <div class="steps" id="jobSteps"></div>
+    </div>
+  </nav>
+
+  <div class="body">
+    <!-- ===== bibliothèque de puces ===== -->
+    <aside class="side" data-help="bibliotheque">
+      <div class="head">
+        <button class="prog-switch" id="progSwitch" title="Fiche du programmateur">
+          <svg class="ico" style="width:22px;height:22px;color:var(--acc)"><use href="#i-usb"/></svg>
+          <span class="t"><b id="progName">-</b><small id="libCount"></small></span>
+          <span class="grow"></span><svg class="ico" style="color:var(--dim)"><use href="#i-down"/></svg>
+        </button>
+        <div class="tabs2"><button id="tabFav"><svg class="ico" style="width:14px"><use href="#i-star"/></svg>Favoris · récents</button><button id="tabLib" class="on"><svg class="ico" style="width:14px"><use href="#i-lib"/></svg>Bibliothèque</button></div>
+        <label class="search"><svg class="ico"><use href="#i-cmd"/></svg><input id="q" placeholder="24C65, 27C256, ATF16V8…"><kbd>/</kbd></label>
+      </div>
+      <div class="navbar"><button class="back" id="back" title="Retour"><svg class="ico"><use href="#i-back"/></svg></button><div class="bc" id="bc"></div></div>
+      <div class="viewport"><div class="track" id="track"><div class="pane" id="p0"></div><div class="pane" id="p1"></div><div class="pane" id="p2"></div></div></div>
+    </aside>
+
+    <!-- ===== bandeau de la puce (toute la largeur restante) ===== -->
+    <div class="chiphead" data-help="tampon">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px"><h1 id="chName">Aucune puce</h1><span class="badge" id="chSt"></span><span class="badge s2" id="chPkg"></span></div>
+        <div class="sub" id="chSub"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><small id="stSumL">Somme</small><b class="acc copyable" id="stSum">0000</b></div>
+        <div class="stat"><small id="stCrcL">CRC-32</small><b class="copyable" id="stCrc">-</b></div>
+        <div class="stat"><small>Fichier</small><b style="font-family:Inter" id="stFile">-</b></div>
+        <div class="stat"><small>Puce</small><b style="font-family:Inter" id="stChip">-</b></div>
+      </div>
+    </div>
+
+    <!-- ===== tampon unique ===== -->
+    <main class="center">
+      <div class="hexbar">
+        <div class="seg" id="viewSeg"><button data-v="ascii" class="on">Hex + ASCII</button><button data-v="hex">Hex</button></div>
+        <div class="seg" id="bplSeg" title="Octets par ligne"><button data-n="16" class="on">16</button><button data-n="32">32</button></div>
+        <div class="seg" id="grpSeg" title="Regrouper les octets (mots de 16 ou 32 bits)"><button data-n="1" class="on" title="Pas de regroupement">1</button><button data-n="2" title="Par 2 octets">2</button><button data-n="4" title="Par 4 octets">4</button></div>
+        <button class="ghost edbtn" id="edToggle" title="Passer le tampon en édition (sinon lecture seule)"><svg class="ico" style="width:14px"><use href="#i-edit"/></svg><span id="edLbl">Édition</span></button>
+        <button class="iconbtn hb" id="undoBtn" disabled><svg class="ico"><use href="#i-undo"/></svg></button><button class="iconbtn hb" id="redoBtn" disabled><svg class="ico"><use href="#i-redo"/></svg></button>
+        <button class="iconbtn hb" id="inspBtn" title="Inspecteur : valeurs sous le curseur (Ctrl I)"><svg class="ico"><use href="#i-insp"/></svg></button>
+        <button class="ghost" id="marksBtn" title="Signets, liste des occurrences, modèles de structure"><svg class="ico" style="width:14px"><use href="#i-mark"/></svg>Signets</button>
+        <span class="edtools" id="edTools"><label class="field">=<input id="editVal" value="FF" style="width:28px" aria-label="Valeur de l'octet"></label><button class="ghost" id="editBtn">Modifier</button></span>
+        <span class="grow"></span>
+        <div class="pnav" aria-label="Pages"><button id="pgFirst" title="Première page (Début)"><svg class="ico" style="width:14px"><use href="#i-first"/></svg></button><button id="pgPrev" title="Page précédente (Pg↑)"><svg class="ico" style="width:14px"><use href="#i-back"/></svg></button><select id="pgSel" aria-label="Page"></select><span id="pgTot">/ 1</span><button id="pgNext" title="Page suivante (Pg↓)"><svg class="ico" style="width:14px"><use href="#i-chev"/></svg></button><button id="pgLast" title="Dernière page (Fin)"><svg class="ico" style="width:14px"><use href="#i-last"/></svg></button></div>
+        <label class="field" title="Aller à l'adresse (Ctrl G)">0x<input id="gotoAddr" value="0000" aria-label="Adresse"></label>
+      </div>
+      <div class="hexzone" id="hexzone" data-help="tampon">
+        <div class="hex" id="hex" tabindex="0"></div>
+        <div class="pages" title="Pages de la puce"><span class="cap" id="pgCap"></span><div class="pgcols"><canvas class="heat" id="heat"></canvas><div class="segs" id="segs"></div></div></div>
+      </div>
+      <div class="hexfoot">
+        <span>Page <b id="pgInfo"></b></span>
+        <span>Curseur <b id="curInfo"></b></span>
+        <span id="selInfo"></span><span id="findInfo"></span>
+        <span class="grow"></span>
+        <span>Octets ≠ FF <b id="nonFF"></b></span>
+        <span>Modifié <b id="modInfo">non</b></span>
+      </div>
+    </main>
+
+    <!-- ===== inspecteur : ZIF ⇄ datasheet ===== -->
+    <aside class="insp" data-help="zif">
+      <section class="card">
+        <h3><button class="vswitch" id="vZif" title="Revenir au ZIF" style="display:none"><svg class="ico" style="width:14px"><use href="#i-back"/></svg>ZIF</button>
+          <span id="insTitle">ZIF 40</span><span class="r" id="zifInfo" style="margin-left:6px"></span><span class="grow"></span>
+          <button class="vswitch" id="vInfo" title="Datasheet du composant">Datasheet<svg class="ico" style="width:14px"><use href="#i-chev"/></svg></button></h3>
+        <div class="views"><div class="vtrack" id="vtrack">
+          <div class="v">
+            <div class="zifzone"><div class="zifwrap"><div class="zif">
+              <span class="screw t"></span><span class="screw b"></span>
+              <div class="lever" id="lever" title="Levier : cliquer pour ouvrir / fermer"><span class="arm"></span><span class="knob"></span><small>LEVIER</small></div>
+              <div class="slots"><div class="col l" id="colL"></div><div class="col r" id="colR"></div></div>
+              <div class="ic" id="ic"><span class="p1"></span><span class="lab"><span class="big" id="icPkg"></span><span class="small" id="icName"></span></span></div>
+              <div class="zifnone" id="zifNone" style="display:none">Placement inconnu pour cette puce</div>
+            </div></div>
+            <div class="zifnote"><span class="i">!</span><span id="zifNote"></span></div></div>
+            <div class="flegend" id="flegend"></div>
+          </div>
+          <div class="v info" id="info"></div>
+        </div></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- ===== journal (quelques lignes ; clic = fenêtre) ===== -->
+  <section class="journal" data-help="journal">
+    <div class="jhead">
+      <button class="jt" data-open="wLog" title="Ouvrir le journal dans une fenêtre"><svg class="ico"><use href="#i-panel"/></svg>Journal<span class="cnt e" id="logErr" style="display:none"></span><span class="cnt i" id="logN">0</span></button>
+      <span class="hint">clic sur les lignes : journal complet dans une fenêtre</span><span class="grow"></span>
+      <button class="ghost" data-open="wLog"><svg class="ico" style="width:13px"><use href="#i-ext"/></svg>Ouvrir</button>
+    </div>
+    <div class="jlines" id="jlines" data-open="wLog" title="Ouvrir le journal dans une fenêtre"></div>
+  </section>
+
+  <footer class="status">
+    <span class="s" id="sbConn"><span class="dot"></span>non connecté</span>
+    <span class="grow"></span>
+    <span class="s" id="sbDriver"></span>
+    <span class="s">GravéoCraft <b id="sbVer"></b></span>
+  </footer>
+</div>
+
+<!-- ===== fenêtre : comparaison ===== -->
+<div class="wnd" id="wCmp" style="width:1180px; height:620px">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Comparaison</b><span class="sub" id="cmpSub"></span><span class="grow"></span>
+    <button class="wbtn x" data-close title="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="wbar">
+    <span class="badge" id="cmpBadge"></span>
+    <span style="color:var(--muted)" id="cmpInfo"></span>
+    <span style="width:1px;height:18px;background:var(--line)"></span>
+    <button class="ghost" id="dPrev"><svg class="ico" style="width:13px"><use href="#i-prev"/></svg>Précédente</button>
+    <button class="ghost" id="dNext"><svg class="ico" style="width:13px"><use href="#i-next"/></svg>Suivante</button>
+    <div class="pnav"><button id="cFirst" title="Première page"><svg class="ico" style="width:14px"><use href="#i-first"/></svg></button><button id="cPrev" title="Page précédente"><svg class="ico" style="width:14px"><use href="#i-back"/></svg></button><select id="cSel"></select><span id="cTot">/ 1</span><button id="cNext" title="Page suivante"><svg class="ico" style="width:14px"><use href="#i-chev"/></svg></button><button id="cLast" title="Dernière page"><svg class="ico" style="width:14px"><use href="#i-last"/></svg></button></div>
+    <span class="grow"></span>
+    <button class="ghost" id="cmpFix" style="display:none">Reprogrammer les octets différents</button>
+  </div>
+  <div class="wbody"><div class="cmpgrid">
+    <div class="cmppane"><div class="ph"><span class="dot" style="background:var(--acc)"></span><b>Source</b> · <span id="cmpLA"></span></div><div class="hex" id="cmpL"></div></div>
+    <div class="cmppane"><div class="ph"><span class="dot" style="background:var(--blue)"></span><b id="cmpLBb">Puce</b> · <span id="cmpLB"></span></div><div class="hex" id="cmpR"></div></div>
+    <div class="difflist" id="diffs"></div>
+  </div></div>
+</div>
+
+<!-- ===== fenêtre : journal ===== -->
+<div class="wnd" id="wLog" style="width:1000px; height:560px">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Journal</b><span class="sub" id="logSub"></span><span class="grow"></span>
+    <button class="wbtn x" data-close><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="wbar jbar">
+    <label class="search jsearch"><svg class="ico"><use href="#i-cmd"/></svg><input id="logQ" placeholder="Rechercher dans le journal…"></label>
+    <div class="jfilters"><span class="chip on" data-k="info">Info</span><span class="chip on" data-k="ok">OK</span><span class="chip on" data-k="warn">Alertes</span><span class="chip on" data-k="err">Erreurs</span><span class="chip on" data-k="tx">Trames envoyées</span><span class="chip on" data-k="rx">Trames reçues</span></div>
+    <div class="jicons">
+      <button class="tb" id="logCopy" title="Copier le journal dans le presse-papiers"><svg class="big"><use href="#i-copy"/></svg></button>
+      <button class="tb" id="logSave" title="Enregistrer le journal dans un fichier…"><svg class="big"><use href="#i-save"/></svg></button>
+      <button class="tb danger" id="logClear" title="Effacer le journal"><svg class="big"><use href="#i-trash"/></svg></button>
+    </div>
+  </div>
+  <div class="wbody"><div class="jtable" id="jtable"></div></div>
+</div>
+
+<!-- ===== fenêtre : document (datasheet) ===== -->
+<div class="wnd" id="wDoc" style="width:900px; height:700px">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Datasheet</b><span class="sub" id="docSub"></span><span class="grow"></span>
+    <button class="wbtn" id="docExt" title="Ouvrir avec le lecteur de Windows"><svg class="ico"><use href="#i-ext"/></svg></button>
+    <button class="wbtn x" data-close><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="wbody"><iframe id="docFrame" title="Datasheet" style="width:100%;height:100%;border:0;background:#fff"></iframe></div>
+</div>
+
+<!-- ===== fenêtre : aide (F1) ===== -->
+<div class="wnd" id="wMarks" style="width:760px; height:520px">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Signets</b><span class="sub">repères, occurrences, structure</span><span class="grow"></span>
+    <button class="wbtn x" data-close><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="otabs" id="mTabs" style="padding:6px 14px 0"><button data-m="marks" class="on">Signets</button><button data-m="find">Recherche</button><button data-m="tpl">Structure</button></div>
+  <div class="wbody" id="mBody"></div>
+</div>
+
+<div class="ctx" id="ctx"></div>
+
+<div class="wnd" id="wInsp" style="width:440px; height:520px; min-width:380px">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Inspecteur</b><span class="sub" id="inspSub"></span><span class="grow"></span>
+    <button class="wbtn x" data-close><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="wbody" id="inspBody"></div>
+</div>
+
+<div class="wnd" id="wSerial" style="width:820px; height:600px">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Programmation en série</b><span class="sub" id="serSub"></span><span class="grow"></span>
+    <button class="wbtn x" data-close><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="wbody" id="serBody"></div>
+</div>
+
+<div class="wnd" id="wHelp" style="width:900px; height:600px">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Aide</b><span class="sub">GravéoCraft · F1</span><span class="grow"></span>
+    <button class="wbtn x" data-close><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="wbody"><div class="help"><nav id="helpNav"></nav><article id="helpBody"></article></div></div>
+</div>
+
+<!-- ===== fenêtre : options ===== -->
+<div class="wnd" id="wOpt" style="width:960px; height:620px">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Options</b><span class="sub">GravéoCraft</span><span class="grow"></span>
+    <button class="wbtn x" data-close id="optX"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="wbody"><div class="opt">
+    <nav class="onav" id="onav"></nav>
+    <div class="ocontent">
+      <div class="ohead"><h2 id="oTitle"></h2><p id="oDesc"></p><div id="oBanner"></div></div>
+      <div class="otabs" id="otabs"></div>
+      <div class="obody" id="obody"></div>
+      <div class="ofoot"><button class="ghost" id="oReset">Rétablir les valeurs par défaut</button><span class="grow"></span><button class="ghost" id="oCancel">Annuler</button><button class="prim" id="oApply">Appliquer</button></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ===== fiche du programmateur ===== -->
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="progSheet" role="dialog" aria-label="Fiche du programmateur">
+  <div class="hero">
+    <div class="photo"><img id="shPhoto" alt="Photo du programmateur" style="max-width:240px;max-height:180px"></div>
+    <div class="htxt">
+      <div style="display:flex;align-items:center;gap:8px" id="shBadges"></div>
+      <h2 id="shModel"></h2>
+      <div style="color:var(--muted)" id="shDesc"></div>
+      <dl class="kv" style="margin-top:6px" id="shLive"></dl>
+    </div>
+  </div>
+  <div class="otabs" id="shTabs" style="padding:10px 18px 0"></div>
+  <div class="shbody" id="shBody"></div>
+  <div class="foot">
+    <span class="grow"></span>
+    <button class="ghost" id="shConn"></button>
+    <button class="prim" id="cfgProg"><svg class="ico" style="width:14px"><use href="#i-gear"/></svg><span id="cfgProgL">Configurer…</span></button>
+    <button class="ghost" id="closeSheet">Fermer</button>
+  </div>
+</div>
+
+<!-- ===== petite boîte de saisie / confirmation ===== -->
+<div class="backdrop" id="dlgBack" style="z-index:94"></div>
+<div class="dlg" id="dlg"><div class="dh" id="dlgT"></div><div class="db"><div id="dlgM"></div><input id="dlgI"></div>
+  <div class="df" id="dlgF"></div></div>
+
+<div class="ziftip" id="tip"></div>
+<script src="js/hexfile.js"></script>
+<script src="js/commun.js"></script>
+<script src="js/about.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

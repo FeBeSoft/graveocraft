@@ -1,0 +1,3 @@
+[workspace]
+resolver = "2"
+members = ["crates/gc-plugin-api", "crates/gc-host", "top853-core", "drivers/top853", "app-tauri/src-tauri"]

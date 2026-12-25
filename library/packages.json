@@ -1,0 +1,55 @@
+{
+ "_doc": "Boîtiers : nombre de broches et largeur (mil) pour le dessin dans le ZIF.",
+ "packages": [
+  {
+   "id": "DIP-6",
+   "pins": 6,
+   "width_mil": 300
+  },
+  {
+   "id": "DIP-8",
+   "pins": 8,
+   "width_mil": 300
+  },
+  {
+   "id": "DIP-14",
+   "pins": 14,
+   "width_mil": 300
+  },
+  {
+   "id": "DIP-16",
+   "pins": 16,
+   "width_mil": 300
+  },
+  {
+   "id": "DIP-18",
+   "pins": 18,
+   "width_mil": 300
+  },
+  {
+   "id": "DIP-20",
+   "pins": 20,
+   "width_mil": 300
+  },
+  {
+   "id": "DIP-24",
+   "pins": 24,
+   "width_mil": 600
+  },
+  {
+   "id": "DIP-28",
+   "pins": 28,
+   "width_mil": 600
+  },
+  {
+   "id": "DIP-32",
+   "pins": 32,
+   "width_mil": 600
+  },
+  {
+   "id": "DIP-40",
+   "pins": 40,
+   "width_mil": 600
+  }
+ ]
+}

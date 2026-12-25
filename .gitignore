@@ -1,0 +1,16 @@
+# tout ce qui commence par « _ » reste local (documents, maquettes, archives, site, journaux)
+_*/
+/app/
+/top853-web/
+/dist/
+target/
+rust/app-tauri/src-tauri/gen/
+
+# fabriqués à la compilation par src-tauri/build.rs
+rust/app-tauri/ui/js/commun.js
+rust/app-tauri/ui/img/auteur.jpg
+
+*.log
+*.lnk
+desktop.ini
+Thumbs.db

@@ -1,0 +1,36 @@
+// Essai de runProgram (ui/js/app.js) avec une puce simulée, sans programmateur :  node tools\essai_ecriture.mjs
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const src = readFileSync(new URL('../app-tauri/ui/js/app.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const i = src.indexOf('async function runProgram('), code = src.slice(i, src.indexOf('\nconst cmdIdentify', i));
+assert(i > 0);
+
+const N = 1024;
+function monde({ verify = true, onlyDiff = true } = {}) {
+  const m = { puce: new Uint8Array(N).fill(0xff), panne: false, ecrits: 0, lectures: 0 };
+  const S = m.S = { size: N, buf: new Uint8Array(N).map((_, k) => k * 7), chip: { key: 'x', name: 'X' }, lastRead: null, cmp: null };
+  const job = { steps: [] }, A = () => ({ verify, onlyDiff, wait: 10 }), rien = () => {};
+  const stepUpdate = (k, s) => { assert(job.steps[k], 'étape ' + k + ' absente'); job.steps[k][0] = s; };
+  const run = async (l, steps, fn) => { job.steps = steps; try { await fn(); return true; } catch { return false; } };
+  const call = async (req, data) => { const l = req.op === 'erase' ? null : req.addrs.length ? req.addrs : [...Array(N).keys()];
+    if (!l) { m.puce.fill(0xff); return; }
+    for (const [k, a] of l.entries()) { if (m.panne && k > 3) throw new Error('panne'); m.puce[a] = data[a]; m.ecrits++; } };
+  const readChip = async () => { m.lectures++; return m.puce.slice(); };
+  const finishCompare = (b, _, k) => { S.lastRead = b.slice(); S.cmp = { diffs: [...b.keys()].filter(a => b[a] !== S.buf[a]) }; stepUpdate(k, S.cmp.diffs.length ? 'fail' : 'done'); };
+  m.prog = new Function('S', 'A', 'job', 'stepUpdate', 'run', 'call', 'readChip', 'finishCompare', 'leaveEdit', 'jobSet', 'jobAction', 'jobProgress', 'log', 'record', 'elapsed', 'esc', 'confirmOp', 'cFollow', code + '\nreturn runProgram;')(
+    S, A, job, stepUpdate, run, call, readChip, finishCompare, async () => true, rien, rien, rien, rien, rien, () => '', x => x, async () => true, true);
+  m.job = job; m.pareil = () => m.puce.every((v, a) => v === S.buf[a]);
+  return m;
+}
+const essais = {
+  async 'première puce, jamais lue : tout est écrit'() { const m = monde(); assert(await m.prog()); assert(m.pareil()); assert.equal(m.ecrits, N); },
+  async 'même puce, trois octets changés : trois écritures'() { const m = monde(); await m.prog(); m.ecrits = 0; for (const a of [1, 500, 1000]) m.S.buf[a] ^= 1; assert(await m.prog()); assert(m.pareil()); assert.equal(m.ecrits, 3); },
+  async 'puce remplacée par une vierge : elle est bien écrite'() { for (const verify of [true, false]) { const m = monde({ verify }); await m.prog(); m.puce.fill(0xff); assert(await m.prog()); assert(m.pareil()); } },
+  async 'puce remplacée puis tampon modifié : complète aussi'() { const m = monde({ verify: false }); await m.prog(); m.puce.fill(0); m.S.buf[9] ^= 1; assert(await m.prog()); assert(m.pareil()); },
+  async 'rien à écrire : aucune écriture, réussite'() { const m = monde(); await m.prog(); m.ecrits = 0; assert(await m.prog()); assert.equal(m.ecrits, 0); assert(m.job.steps.every(s => s[0] === 'done')); },
+  async 'écriture ratée : la lecture est oubliée, la suivante est complète'() { const m = monde({ verify: false }); await m.prog(); m.puce.fill(0xff); m.panne = true; assert.equal(await m.prog(), false); assert.equal(m.S.lastRead, null); m.panne = false; assert(await m.prog()); assert(m.pareil()); },
+  async 'effacement puis série complète'() { const m = monde(); assert(await m.prog({ erase: true })); assert(m.puce.every(v => v === 0xff)); m.S.buf.fill(5); m.lectures = 0; assert(await m.prog({ full: true })); assert(m.pareil()); assert.equal(m.lectures, 1); },
+};
+let rates = 0;
+for (const [nom, f] of Object.entries(essais)) try { await f(); console.log('ok   ' + nom); } catch (e) { rates++; console.log('RATE ' + nom + ' : ' + e.message); }
+process.exitCode = rates ? 1 : 0;

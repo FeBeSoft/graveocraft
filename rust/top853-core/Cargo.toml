@@ -1,0 +1,11 @@
+[package]
+name = "top853-core"
+version = "0.1.0"
+edition = "2021"
+description = "Protocole du programmateur TOP853 (relevé sur TopWin6) - transport port COM, moteur 24Cxx"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+# sans libudev : sur Windows l'énumération passe par SetupAPI
+serialport = { version = "4", default-features = false }
+thiserror = "2"

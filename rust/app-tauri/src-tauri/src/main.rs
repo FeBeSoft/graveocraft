@@ -1,0 +1,379 @@
+// GraveoCraft - application Tauri.
+//
+// L'application ne connaît aucun programmateur : elle charge au démarrage les
+// pilotes `drivers\<modèle>\gc_driver_<modèle>.dll` et leur transmet les
+// requêtes de l'interface. Elle gère aussi la bibliothèque commune
+// (`library\`), les réglages de l'utilisateur (%APPDATA%\GraveoCraft) et les
+// fichiers (.bin / .hex, journaux).
+// Pas de console noire, même en version de développement : tout passe par le journal de l'interface.
+#![windows_subsystem = "windows"]
+
+use base64::Engine;
+use gc_host::api::{DeviceDef, Request};
+use gc_host::{Canceller, Driver, Paths, Session, Sink};
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Emitter, State};
+
+struct AppState {
+    drivers: Vec<Driver>,
+    load_errors: Vec<String>,
+    paths: Paths,
+    session: Mutex<Option<(String, Session)>>,
+    canceller: Mutex<Option<Canceller>>,
+}
+
+#[derive(Serialize, Clone)]
+struct LogLine {
+    kind: &'static str,
+    text: String,
+}
+
+#[derive(Serialize, Clone)]
+struct DataChunk {
+    offset: usize,
+    bytes: Vec<u8>,
+}
+
+struct EventSink(AppHandle);
+impl Sink for EventSink {
+    fn log(&self, kind: &'static str, text: &str) {
+        let _ = self.0.emit("gc-log", LogLine { kind, text: text.to_string() });
+    }
+    fn progress(&self, fraction: f32) {
+        let _ = self.0.emit("gc-progress", fraction);
+    }
+    fn data(&self, offset: usize, bytes: &[u8]) {
+        let _ = self.0.emit("gc-data", DataChunk { offset, bytes: bytes.to_vec() });
+    }
+}
+
+#[derive(Serialize)]
+struct DriverView {
+    id: String,
+    name: String,
+    vendor: String,
+    version: String,
+    path: String,
+}
+
+#[derive(Serialize)]
+struct Connected {
+    driver: String,
+    name: String,
+    port: String,
+}
+
+fn driver<'a>(st: &'a AppState, id: &str) -> Result<&'a Driver, String> {
+    st.drivers.iter().find(|d| d.info.id == id).ok_or_else(|| format!("pilote « {id} » absent"))
+}
+
+fn b64(bytes: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+/* ------------------------------------------------------------------ */
+/* bibliothèque commune + personnelle                                  */
+/* ------------------------------------------------------------------ */
+
+/// Lit `name` (ex. pinouts.json) dans la bibliothèque personnelle puis commune et
+/// concatène la liste `key` : les entrées personnelles passent en premier.
+fn library_list(paths: &Paths, name: &str, key: &str) -> Vec<Value> {
+    let mut out = Vec::new();
+    for dir in [Some(paths.user_library.clone()), paths.library.clone()].into_iter().flatten() {
+        let Ok(text) = std::fs::read_to_string(dir.join(name)) else { continue };
+        match serde_json::from_str::<Value>(&text) {
+            Ok(v) => {
+                if let Some(a) = v.get(key).and_then(Value::as_array) {
+                    out.extend(a.iter().cloned().map(|mut e| {
+                        if let Some(o) = e.as_object_mut() {
+                            o.insert("_dir".into(), json!(dir.display().to_string()));
+                        }
+                        e
+                    }));
+                }
+            }
+            Err(e) => eprintln!("{} : {e}", dir.join(name).display()),
+        }
+    }
+    out
+}
+
+fn settings_path(p: &Paths) -> PathBuf {
+    p.user.join("settings.json")
+}
+
+/* ------------------------------------------------------------------ */
+/* commandes                                                           */
+/* ------------------------------------------------------------------ */
+
+/// Tout ce dont l'interface a besoin au démarrage.
+#[tauri::command]
+fn boot(state: State<AppState>) -> Value {
+    let p = &state.paths;
+    let mut settings: Value = std::fs::read_to_string(settings_path(p)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({}));
+    // configuration de chaque programmateur : %APPDATA%\GraveoCraft\drivers\<id>.json
+    let mut drv = serde_json::Map::new();
+    if let Ok(rd) = std::fs::read_dir(p.user.join("drivers")) {
+        for e in rd.flatten() {
+            let path = e.path();
+            if path.extension().and_then(|x| x.to_str()) != Some("json") {
+                continue;
+            }
+            if let (Some(id), Some(v)) = (path.file_stem().and_then(|x| x.to_str()), std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok())) {
+                drv.insert(id.to_string(), v);
+            }
+        }
+    }
+    if let Some(o) = settings.as_object_mut() {
+        o.insert("drivers".into(), Value::Object(drv));
+    }
+    let drivers: Vec<DriverView> = state
+        .drivers
+        .iter()
+        .map(|d| DriverView {
+            id: d.info.id.clone(),
+            name: d.info.name.clone(),
+            vendor: d.info.vendor.clone(),
+            version: d.info.version.clone(),
+            path: d.path.display().to_string(),
+        })
+        .collect();
+    json!({
+        "drivers": drivers,
+        "errors": state.load_errors,
+        "paths": p,
+        "settings": settings,
+        "library": {
+            "pinouts": library_list(p, "pinouts.json", "pinouts"),
+            "chips": library_list(p, "chips.json", "chips"),
+            "packages": library_list(p, "packages.json", "packages"),
+            "templates": library_list(p, "templates.json", "templates"),
+        },
+        "version": env!("CARGO_PKG_VERSION"),
+    })
+}
+
+/// Base de puces d'un pilote (lue dans son CSV).
+#[tauri::command]
+async fn devices(state: State<'_, AppState>, driver_id: String) -> Result<Vec<DeviceDef>, String> {
+    driver(&state, &driver_id)?.devices()
+}
+
+/// Fiche du programmateur, photo (data URL) et description de ses réglages.
+#[tauri::command]
+async fn driver_sheet(state: State<'_, AppState>, driver_id: String) -> Result<Value, String> {
+    let d = driver(&state, &driver_id)?;
+    let sheet = d.sheet();
+    let photo = d.photo();
+    let mime = if sheet.photo_mime.is_empty() { "image/png".to_string() } else { sheet.photo_mime.clone() };
+    let photo = if photo.is_empty() { String::new() } else { format!("data:{mime};base64,{}", b64(&photo)) };
+    let schema = d.settings();
+    Ok(json!({ "sheet": sheet, "photo": photo, "settings": schema, "defaults": schema.defaults(), "path": d.path.display().to_string() }))
+}
+
+/// Ouvre un programmateur : sur le port demandé, sinon sur le premier détecté.
+#[tauri::command]
+async fn connect(app: AppHandle, state: State<'_, AppState>, driver_id: Option<String>, port: Option<String>, settings: Option<Value>) -> Result<Connected, String> {
+    let settings = settings.unwrap_or(Value::Null);
+    let wanted = port.filter(|p| !p.is_empty() && !p.eq_ignore_ascii_case("auto"));
+    let (drv, port) = match (driver_id, wanted) {
+        (Some(id), Some(p)) => (driver(&state, &id)?, p),
+        (id, _) => {
+            let mut found = None;
+            for d in state.drivers.iter().filter(|d| id.as_ref().is_none_or(|i| &d.info.id == i)) {
+                if let Some(c) = d.detect().into_iter().next() {
+                    found = Some((d, c.port));
+                    break;
+                }
+            }
+            found.ok_or("aucun programmateur détecté : vérifie qu'il est branché")?
+        }
+    };
+    *state.canceller.lock().unwrap() = None;
+    *state.session.lock().unwrap() = None;
+    let sess = drv.open(&port, &settings, Arc::new(EventSink(app)))?;
+    *state.canceller.lock().unwrap() = Some(sess.canceller());
+    *state.session.lock().unwrap() = Some((drv.info.id.clone(), sess));
+    Ok(Connected { driver: drv.info.id.clone(), name: drv.info.name.clone(), port })
+}
+
+#[tauri::command]
+async fn disconnect(state: State<'_, AppState>) -> Result<(), String> {
+    *state.canceller.lock().unwrap() = None;
+    *state.session.lock().unwrap() = None;
+    Ok(())
+}
+
+/// Transmet une requête au pilote du programmateur ouvert.
+#[tauri::command]
+async fn call(state: State<'_, AppState>, req: Request, data: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
+    let g = state.session.lock().map_err(|_| "session verrouillée".to_string())?;
+    let (_, sess) = g.as_ref().ok_or("aucun programmateur connecté")?;
+    sess.call(&req, data.as_deref().unwrap_or(&[]))
+}
+
+/// Demande l'arrêt de l'opération en cours.
+#[tauri::command]
+fn cancel(state: State<AppState>) {
+    if let Some(c) = state.canceller.lock().unwrap().as_ref() {
+        c.cancel();
+    }
+}
+
+/// Enregistre les réglages de l'utilisateur (%APPDATA%\GraveoCraft\settings.json).
+#[tauri::command]
+fn save_settings(state: State<AppState>, settings: Value) -> Result<(), String> {
+    let mut settings = settings;
+    // la configuration des programmateurs va dans un fichier par programmateur
+    if let Some(Value::Object(drivers)) = settings.as_object_mut().and_then(|o| o.remove("drivers")) {
+        let dir = state.paths.user.join("drivers");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        for (id, v) in drivers {
+            if id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+                let f = dir.join(format!("{id}.json"));
+                std::fs::write(&f, serde_json::to_string_pretty(&v).unwrap_or_default()).map_err(|e| format!("{} : {e}", f.display()))?;
+            }
+        }
+    }
+    let p = settings_path(&state.paths);
+    let text = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    std::fs::write(&p, text).map_err(|e| format!("{} : {e}", p.display()))
+}
+
+/// Écrit `bytes` dans `path` (enregistrement sans boîte de dialogue).
+#[tauri::command]
+fn write_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
+    std::fs::write(&path, bytes).map_err(|e| format!("{path} : {e}"))
+}
+
+/// Lit un fichier (datasheet locale pour la visionneuse interne…).
+#[tauri::command]
+async fn read_file(path: String) -> Result<Vec<u8>, String> {
+    std::fs::read(&path).map_err(|e| format!("{path} : {e}"))
+}
+
+/// Interroge l'adresse de mise à jour (fichier version.json sur le site ou GitHub).
+#[tauri::command]
+async fn check_update(url: String) -> Result<Value, String> {
+    // pas de site : un version.json local (dossier partagé, clé USB…) fait l'affaire
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        let t = std::fs::read_to_string(&url).map_err(|e| format!("{url} : {e}"))?;
+        return serde_json::from_str(&t).map_err(|e| format!("{url} illisible : {e}"));
+    }
+    let r = ureq::get(&url).timeout(std::time::Duration::from_secs(8)).call().map_err(|e| e.to_string())?;
+    r.into_json::<Value>().map_err(|e| format!("réponse illisible : {e}"))
+}
+
+#[derive(Serialize)]
+struct OpenedFile {
+    name: String,
+    path: String,
+    bytes: Vec<u8>,
+}
+
+/// Choisit et lit un fichier (.bin, .hex…).
+#[tauri::command]
+async fn open_file(state: State<'_, AppState>, title: Option<String>) -> Result<Option<OpenedFile>, String> {
+    let dlg = rfd::FileDialog::new()
+        .set_title(title.unwrap_or_else(|| "Ouvrir un fichier".into()))
+        .set_directory(&state.paths.documents)
+        .add_filter("Images mémoire et projets", &["gci", "gcp", "bin", "hex", "ihx", "rom", "eep", "gcimg"])
+        .add_filter("Image GravéoCraft (.gci)", &["gci", "gcimg"])
+        .add_filter("Projet GravéoCraft (.gcp)", &["gcp"])
+        .add_filter("Configuration", &["json"])
+        .add_filter("Tous les fichiers", &["*"]);
+    let Some(path) = dlg.pick_file() else { return Ok(None) };
+    let bytes = std::fs::read(&path).map_err(|e| format!("{} : {e}", path.display()))?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(Some(OpenedFile { name, path: path.display().to_string(), bytes }))
+}
+
+/// Choisit l'emplacement et écrit `bytes` ; renvoie le chemin choisi.
+#[tauri::command]
+async fn save_file(state: State<'_, AppState>, name: String, bytes: Vec<u8>, kind: Option<String>) -> Result<Option<String>, String> {
+    let (dir, label, ext): (&Path, &str, &[&str]) = match kind.as_deref() {
+        Some("log") => (&state.paths.logs, "Journal", &["txt", "log"]),
+        Some("hex") => (&state.paths.documents, "Intel HEX", &["hex"]),
+        Some("gci") | Some("gcimg") => (&state.paths.documents, "Image GravéoCraft", &["gci"]),
+        Some("gcp") => (&state.paths.documents, "Projet GravéoCraft", &["gcp"]),
+        Some("txt") => (&state.paths.documents, "Texte", &["txt", "c", "h"]),
+        Some("json") => (&state.paths.user, "Configuration", &["json"]),
+        _ => (&state.paths.documents, "Binaire", &["bin"]),
+    };
+    let _ = std::fs::create_dir_all(dir);
+    let Some(path) = rfd::FileDialog::new().set_directory(dir).set_file_name(&name).add_filter(label, ext).save_file() else {
+        return Ok(None);
+    };
+    std::fs::write(&path, bytes).map_err(|e| format!("{} : {e}", path.display()))?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// Ouvre un dossier, un fichier ou une adresse web avec le programme par défaut.
+#[tauri::command]
+fn open_path(target: String) -> Result<(), String> {
+    #[cfg(windows)]
+    let r = std::process::Command::new("explorer").arg(&target).spawn();
+    #[cfg(not(windows))]
+    let r = std::process::Command::new("xdg-open").arg(&target).spawn();
+    r.map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Datasheet locale (`library\datasheets\<titre>.pdf`, personnelle d'abord), si elle existe.
+#[tauri::command]
+fn find_datasheet(state: State<AppState>, names: Vec<String>) -> Option<String> {
+    let p = &state.paths;
+    for dir in [Some(p.user_library.clone()), p.library.clone()].into_iter().flatten() {
+        for n in &names {
+            let f = dir.join("datasheets").join(format!("{n}.pdf"));
+            if f.is_file() {
+                return Some(f.display().to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Image de la bibliothèque (brochage illustré…) en data URL.
+#[tauri::command]
+fn library_image(dir: String, file: String) -> Option<String> {
+    if file.contains("..") || file.contains('/') || file.contains('\\') {
+        return None;
+    }
+    let path = PathBuf::from(dir).join("pinouts").join(&file);
+    let bytes = std::fs::read(&path).ok()?;
+    let low = file.to_lowercase();
+    let mime = if low.ends_with(".svg") { "image/svg+xml" } else if low.ends_with(".jpg") || low.ends_with(".jpeg") { "image/jpeg" } else { "image/png" };
+    Some(format!("data:{mime};base64,{}", b64(&bytes)))
+}
+
+fn main() {
+    let paths = Paths::detect();
+    paths.ensure_user_dirs();
+    let mut load_errors = Vec::new();
+    let drivers = gc_host::load_all(&paths.drivers, &mut load_errors);
+    tauri::Builder::default()
+        .manage(AppState { drivers, load_errors, paths, session: Mutex::new(None), canceller: Mutex::new(None) })
+        .invoke_handler(tauri::generate_handler![
+            boot,
+            devices,
+            driver_sheet,
+            connect,
+            disconnect,
+            call,
+            cancel,
+            save_settings,
+            open_file,
+            save_file,
+            open_path,
+            find_datasheet,
+            library_image,
+            write_file,
+            read_file,
+            check_update
+        ])
+        .run(tauri::generate_context!())
+        .expect("erreur au lancement de GraveoCraft");
+}

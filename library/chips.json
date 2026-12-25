@@ -1,0 +1,39 @@
+{
+ "_doc": "Fiches des composants (communes à tous les programmateurs). datasheet : lien direct, ou vide pour une recherche en ligne. image : brochage illustré facultatif, dans pinouts/.",
+ "chips": [
+  {
+   "match": "24(C|LC|AA)65(?!\\d)",
+   "title": "24XX65",
+   "description": "EEPROM série I²C 64 Kbit (8K × 8), pages de 64 octets, adresse sur 2 octets. Lue par TopWin6 comme une 24C64.",
+   "equivalents": [
+    "24LC65",
+    "24AA65",
+    "24C65"
+   ],
+   "datasheet": "",
+   "image": "24C65.svg"
+  },
+  {
+   "match": "24(C|LC|AA)64(?!\\d)",
+   "title": "24XX64",
+   "description": "EEPROM série I²C 64 Kbit (8K × 8), adresse sur 2 octets, broche 7 = WP.",
+   "equivalents": [
+    "AT24C64",
+    "24LC64",
+    "M24C64"
+   ],
+   "datasheet": ""
+  },
+  {
+   "match": "27C?256(?!\\d)",
+   "title": "27C256",
+   "description": "EPROM 256 Kbit (32K × 8), effaçable aux UV (fenêtre) ou OTP. Programmation sous VPP 12,5 V (ou 21 V pour les anciennes, voir la référence).",
+   "equivalents": [
+    "M27C256B",
+    "AT27C256R",
+    "TMS27C256"
+   ],
+   "datasheet": ""
+  }
+ ]
+}
