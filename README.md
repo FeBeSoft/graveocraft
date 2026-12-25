@@ -40,7 +40,7 @@ En développement, pas encore diffusé : le code sera publié ici avec la premi�
 
 ## Liens / Links
 
-- Site : [graveocraft.fe-be.fr](http://graveocraft.fe-be.fr)
+- Site : [graveocraft.fe-be.fr](https://graveocraft.fe-be.fr)
 - Contact : graveocraft@fe-be.fr
 - Soutien / Support : [Patreon FeBeSoft](https://www.patreon.com/c/FeBeSoft) (le logiciel est et restera gratuit / the software is and will remain free)
 
