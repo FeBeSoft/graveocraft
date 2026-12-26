@@ -81,7 +81,7 @@ $('logCopy').onclick = async () => { await navigator.clipboard.writeText(logText
 $('logSave').onclick = async () => {
   const d = new Date(), z = n => String(n).padStart(2, '0');
   const name = `graveocraft_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}.txt`;
-  const p = await invoke('save_file', { name, bytes: Array.from(new TextEncoder().encode(logText())), kind: 'log' }).catch(e => log('err', e));
+  const p = await saveOut('save_file', { name, bytes: Array.from(new TextEncoder().encode(logText())), kind: 'log' }).catch(e => log('err', e));
   if (p) log('ok', 'Journal enregistré : ' + p);
 };
 $('logClear').onclick = () => { S.log = []; renderLog(); renderLogBar(); };
@@ -537,7 +537,7 @@ async function exportSel() {
   const kind = await dialog({ title: 'Exporter la sélection', message: `${(b - a).toLocaleString('fr-FR')} octets, de 0x${h4(a)} à 0x${h4(b - 1)}`, buttons: [['Annuler', null], ['Binaire (.bin)', 'bin'], ['Intel HEX (.hex)', 'hex'], ['Tableau C (.c)', 'txt']] });
   if (!kind) return;
   const bytes = kind === 'bin' ? d : new TextEncoder().encode(kind === 'hex' ? GCFile.toIntelHex(d, a) : GCFile.format('c', d, a));
-  const p = await invoke('save_file', { name: `${baseName()}_${h4(a)}-${h4(b - 1)}.${kind === 'txt' ? 'c' : kind}`, bytes: Array.from(bytes), kind }).catch(e => log('err', e));
+  const p = await saveOut('save_file', { name: `${baseName()}_${h4(a)}-${h4(b - 1)}.${kind === 'txt' ? 'c' : kind}`, bytes: Array.from(bytes), kind }).catch(e => log('err', e));
   if (p) log('ok', `Sélection exportée : ${p}`);
 }
 /* menu du clic droit */
@@ -629,7 +629,7 @@ function saved(p, kind) { S.modified = false; S.bufPath = p; S.bufKind = kind; S
 async function cmdSave() {
   if (!S.size) return;
   if (!S.bufPath) return cmdSaveAs();
-  try { await invoke('write_file', { path: S.bufPath, bytes: Array.from(encodeBuf(S.bufKind)) }); saved(S.bufPath, S.bufKind); } catch (e) { log('err', e); }
+  try { await saveOut('write_file', { path: S.bufPath, bytes: Array.from(encodeBuf(S.bufKind)) }); saved(S.bufPath, S.bufKind); } catch (e) { log('err', e); }
 }
 async function cmdSaveAs() {
   if (!S.size) return;
@@ -639,7 +639,7 @@ async function cmdSaveAs() {
 async function saveKind(kind) {
   let notes = '';
   if (kind === IMG_EXT) { notes = await dialog({ title: 'Image GravéoCraft', message: 'Garde la puce, le programmateur, les signets et les données dans un seul fichier.<br>Notes (facultatif) :', input: '', buttons: [['Annuler', null], ['Enregistrer', true]] }); if (notes == null) return; }
-  const p = await invoke('save_file', { name: `${baseName()}.${kind}`, bytes: Array.from(encodeBuf(kind, notes)), kind }).catch(e => log('err', e));
+  const p = await saveOut('save_file', { name: `${baseName()}.${kind}`, bytes: Array.from(encodeBuf(kind, notes)), kind }).catch(e => log('err', e));
   if (p) saved(p, kind);
 }
 const cmdSaveImage = () => S.size && saveKind(IMG_EXT);
@@ -658,8 +658,8 @@ async function saveProject(as) {
   };
   const bytes = Array.from(new TextEncoder().encode(GCFile.makeProject(p)));
   let path = !as && S.proj?.path;
-  if (path) { try { await invoke('write_file', { path, bytes }); } catch (e) { return log('err', e); } }
-  else { path = await invoke('save_file', { name: `${p.name}.gcp`, bytes, kind: 'gcp' }).catch(e => log('err', e)); if (!path) return; }
+  if (path) { try { await saveOut('write_file', { path, bytes }); } catch (e) { return log('err', e); } }
+  else { path = await saveOut('save_file', { name: `${p.name}.gcp`, bytes, kind: 'gcp' }).catch(e => log('err', e)); if (!path) return; }
   S.proj = { path, name: path.split(/[\\/]/).pop().replace(/\.gcp$/i, ''), notes: p.notes };
   log('ok', `Projet enregistré : ${path}${p.file ? '' : ' (données du tampon incluses, pas de fichier source)'}`); renderTitle();
 }
@@ -883,6 +883,35 @@ listen('gc-data', e => dataFn && dataFn(e.payload.offset, e.payload.bytes));
 listen('gc-log', e => log(e.payload.kind, e.payload.text));
 $('jobCancel').onclick = () => { $('jobCancel').disabled = true; invoke('cancel'); log('warn', 'Annulation demandée…'); };
 $('sbJob').onclick = () => openWnd('wJob');
+
+/* ===================== fenêtre d'enregistrement ===================== */
+const SAVE_CLOSE = 5;   // secondes avant la fermeture automatique
+const sav = { on: false, timer: null, left: 0 };
+function saveShow(kind, state, path, f) {
+  const w = $('wSave');
+  if (!w.classList.contains('open')) openWnd('wSave');
+  w.classList.remove('run', 'ok', 'bad'); w.classList.add(kind);
+  $('savDot').className = 'dot' + (kind === 'ok' ? ' on' : kind === 'bad' ? ' bad' : '');
+  $('savState').textContent = state; $('savPath').textContent = path;
+  $('savBar').style.width = $('savPct').textContent = Math.round(f * 100) + '%';
+}
+function saveCount() {
+  if (!$('wSave').classList.contains('open')) return clearInterval(sav.timer);   // déjà fermée à la main
+  if (sav.left <= 0) { clearInterval(sav.timer); closeWnd('wSave'); return; }
+  $('savClose').textContent = `Fermer (${sav.left--} s)`;
+}
+listen('gc-save', e => sav.on && saveShow('run', 'Enregistrement…', e.payload.path, e.payload.done));
+/** Enregistre par `save_file` (choix du fichier) ou `write_file` (chemin connu) ; rend le chemin, ou null si annulé. */
+async function saveOut(cmd, args) {
+  clearInterval(sav.timer); closeWnd('wSave'); $('savClose').textContent = 'Fermer'; sav.on = true;
+  try {
+    const r = await invoke(cmd, args), path = cmd === 'save_file' ? r : args.path;
+    sav.on = false; if (!path) return null;
+    saveShow('ok', 'Fichier enregistré', `${path} · ${args.bytes.length.toLocaleString('fr-FR')} octets`, 1);
+    sav.left = SAVE_CLOSE; saveCount(); sav.timer = setInterval(saveCount, 1000);
+    return path;
+  } catch (e) { sav.on = false; saveShow('bad', "Échec de l'enregistrement", String(e?.message || e), 0); throw e; }   // reste ouverte
+}
 
 function updateButtons() {
   const c = S.chip, conn = !!S.conn;
@@ -1370,7 +1399,7 @@ $('obody').onclick = async e => {
   if (e.target.closest('#copyAbout')) { navigator.clipboard.writeText(aboutText()).catch(() => {}); log('info', 'Informations de version copiées'); return; }
   if (e.target.closest('#updCheck')) { $('updBox').innerHTML = 'Vérification…'; await checkUpdate(true); $('updBox').innerHTML = updateHtml(S.update); return; }
   if (e.target.closest('#copyLog50')) { navigator.clipboard.writeText(S.log.slice(-50).map(([t, k, m]) => `${t} ${k.toUpperCase()} ${m}`).join('\r\n')).catch(() => {}); log('info', 'Journal copié'); return; }
-  if (e.target.closest('#cfgExport')) { const p = await invoke('save_file', { name: 'graveocraft-configuration.json', bytes: Array.from(new TextEncoder().encode(JSON.stringify(S.settings, null, 2))), kind: 'json' }).catch(er => log('err', er)); if (p) log('ok', 'Configuration exportée : ' + p); return; }
+  if (e.target.closest('#cfgExport')) { const p = await saveOut('save_file', { name: 'graveocraft-configuration.json', bytes: Array.from(new TextEncoder().encode(JSON.stringify(S.settings, null, 2))), kind: 'json' }).catch(er => log('err', er)); if (p) log('ok', 'Configuration exportée : ' + p); return; }
   if (e.target.closest('#cfgImport')) {
     const f = await invoke('open_file', { title: 'Importer une configuration GravéoCraft' }).catch(er => log('err', er)); if (!f) return;
     try { const cfg = JSON.parse(new TextDecoder().decode(Uint8Array.from(f.bytes))); S.settings = merge(structuredClone(DEFAULTS), cfg); await invoke('save_settings', { settings: S.settings }); location.reload(); }

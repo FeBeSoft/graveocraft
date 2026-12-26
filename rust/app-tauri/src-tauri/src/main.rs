@@ -259,10 +259,44 @@ fn save_settings(state: State<AppState>, settings: Value) -> Result<(), String> 
     std::fs::write(&p, text).map_err(|e| format!("{} : {e}", p.display()))
 }
 
+/// Avancement d'un enregistrement (événement `gc-save`).
+#[derive(Clone, Serialize)]
+struct SaveStep {
+    path: String,
+    done: f32,
+}
+
+/// Écrit `bytes` par blocs dans un fil à part et annonce l'avancement à l'interface.
+async fn write_steps(app: AppHandle, path: PathBuf, bytes: Vec<u8>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let shown = path.display().to_string();
+        write_blocks(&path, &bytes, |done| {
+            let _ = app.emit("gc-save", SaveStep { path: shown.clone(), done });
+        })
+        .map_err(|e| format!("{shown} : {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Écrit `bytes` par blocs de 64 Ko ; `step` reçoit 0 au départ, puis la part écrite après chaque bloc.
+fn write_blocks(path: &Path, bytes: &[u8], mut step: impl FnMut(f32)) -> std::io::Result<()> {
+    use std::io::Write;
+    step(0.0);
+    let mut f = std::fs::File::create(path)?;
+    let mut n = 0;
+    for bloc in bytes.chunks(64 * 1024) {
+        f.write_all(bloc)?;
+        n += bloc.len();
+        step(n as f32 / bytes.len() as f32);
+    }
+    f.sync_all()
+}
+
 /// Écrit `bytes` dans `path` (enregistrement sans boîte de dialogue).
 #[tauri::command]
-fn write_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
-    std::fs::write(&path, bytes).map_err(|e| format!("{path} : {e}"))
+async fn write_file(app: AppHandle, path: String, bytes: Vec<u8>) -> Result<(), String> {
+    write_steps(app, path.into(), bytes).await
 }
 
 /// Lit un fichier (datasheet locale pour la visionneuse interne…).
@@ -309,7 +343,7 @@ async fn open_file(state: State<'_, AppState>, title: Option<String>) -> Result<
 
 /// Choisit l'emplacement et écrit `bytes` ; renvoie le chemin choisi.
 #[tauri::command]
-async fn save_file(state: State<'_, AppState>, name: String, bytes: Vec<u8>, kind: Option<String>) -> Result<Option<String>, String> {
+async fn save_file(app: AppHandle, state: State<'_, AppState>, name: String, bytes: Vec<u8>, kind: Option<String>) -> Result<Option<String>, String> {
     let (dir, label, ext): (&Path, &str, &[&str]) = match kind.as_deref() {
         Some("log") => (&state.paths.logs, "Journal", &["txt", "log"]),
         Some("hex") => (&state.paths.documents, "Intel HEX", &["hex"]),
@@ -323,8 +357,9 @@ async fn save_file(state: State<'_, AppState>, name: String, bytes: Vec<u8>, kin
     let Some(path) = rfd::FileDialog::new().set_directory(dir).set_file_name(&name).add_filter(label, ext).save_file() else {
         return Ok(None);
     };
-    std::fs::write(&path, bytes).map_err(|e| format!("{} : {e}", path.display()))?;
-    Ok(Some(path.display().to_string()))
+    let shown = path.display().to_string();
+    write_steps(app, path, bytes).await?;
+    Ok(Some(shown))
 }
 
 /// Ouvre un dossier, un fichier ou une adresse web avec le programme par défaut.
@@ -393,4 +428,24 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de GraveoCraft");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::write_blocks;
+
+    #[test]
+    fn enregistre_tout_et_avance_jusqu_au_bout() {
+        let p = std::env::temp_dir().join(format!("gc-enregistrement-{}.bin", std::process::id()));
+        let data: Vec<u8> = (0..150_000u32).map(|i| i as u8).collect();
+        let mut steps = Vec::new();
+        write_blocks(&p, &data, |f| steps.push(f)).unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), data);
+        assert_eq!((steps.len(), steps[0], steps[3]), (4, 0.0, 1.0));
+        assert!(steps.windows(2).all(|w| w[0] < w[1]));
+        // un fichier plus court remplace entièrement l'ancien
+        write_blocks(&p, b"court", |_| {}).unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"court");
+        let _ = std::fs::remove_file(&p);
+    }
 }
