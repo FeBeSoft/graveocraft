@@ -181,6 +181,8 @@ const PITCH = 19, ZIF_TOP = 48;   // pas des broches et marge haute du support (
 // puce calée dans le support : broche 1 en face de `pin1`, colonne de droite en remontant
 const chipPin = (z, pins, p1) => { const half = pins / 2; if (z >= p1 && z < p1 + half) return z - p1 + 1; const r1 = 41 - p1 - half + 1; if (z >= r1 && z <= 41 - p1) return half + (z - r1) + 1; return 0; };
 const zifOf = (p, pins, p1) => { const half = pins / 2; return p <= half ? p1 + p - 1 : 41 - p1 - (pins - p); };
+/** Placement prouvé : une puce validée utilise le même algorithme, le même boîtier et la même broche 1. */
+const placeSure = (c, all) => all.some(d => d.status === 'validee' && d.algo === c.algo && d.pins === c.pins && d.pin1 === c.pin1);
 let po = null;
 function renderZif() {
   const c = S.chip, pins = c?.pins || 0, p1 = c?.pin1 || 0, ok = pins > 0 && p1 > 0 && pins <= 40;
@@ -196,7 +198,7 @@ function renderZif() {
     ic.style.width = (pins > 20 ? 104 : 96) + 'px'; ic.style.marginLeft = -(pins > 20 ? 52 : 48) + 'px'; }
   $('icPkg').textContent = c?.package || ''; $('icName').textContent = shortName(c);
   $('zifInfo').textContent = ok ? `${c.package || 'DIP-' + pins} · ${p1}-${41 - p1}` : '';
-  const est = c && c.status !== 'validee' ? ' <span class="estim">(placement estimé, à vérifier)</span>' : '';
+  const est = c && !placeSure(c, S.devices) ? ' <span class="estim">(placement estimé, à vérifier)</span>' : '';
   $('zifNote').innerHTML = ok ? `Encoche vers le levier, broche 1 de la puce en face de la broche <b class="k">${p1}</b> du ZIF.${est} Levier <b id="leverState">${$('lever').classList.contains('up') ? 'ouvert' : 'fermé'}</b>.` : 'Choisis une puce dans la bibliothèque.';
   $('flegend').innerHTML = !ok ? '' : po && A().pinColors ? Object.keys(FN).filter(k => used.has(k)).map(k => `<span><i style="background:${FN[k][1]}"></i>${FN[k][0]}</span>`).join('')
     : `<span style="color:var(--dim)">Brochage de ${esc(shortName(c))} pas encore dans la bibliothèque : broches sans couleur.</span>`;
