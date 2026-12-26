@@ -35,6 +35,11 @@ const essais = {
   'envoi direct : le texte affiché, la puce et le résultat, rien d\'autre'() { const e = R.envoi({ ...base(), ok: false });
     assert.deepEqual(Object.keys(e), ['v', 'puce', 'ok', 'texte']); assert.equal(e.puce, 'SST_SST39SF010'); assert.equal(e.ok, false); assert.equal(e.texte, R.texte({ ...base(), ok: false })); },
 };
+essais['RGPD : la déclaration commune est complétée pour GravéoCraft'] = () => {
+  const lis = f => readFileSync(new URL('../app-tauri/' + f, import.meta.url), 'utf8'), w = {}; new Function('window', lis('ui/js/about.js'))(w);
+  const [avant, apres] = w.GC_ABOUT.rgpdSauf; assert.equal(lis('src-tauri/assets/rgpd.txt').split(avant).length, 2, 'phrase commune introuvable'); assert(apres.includes("sauf si vous l'envoyez vous-même"));
+  assert(lis('ui/lang/en.json').includes('to any third party, unless you send it yourself.'));
+};
 let rates = 0;
 for (const [nom, f] of Object.entries(essais)) try { f(); console.log('ok   ' + nom); } catch (e) { rates++; console.log('RATE ' + nom + ' : ' + e.message); }
 process.exitCode = rates ? 1 : 0;

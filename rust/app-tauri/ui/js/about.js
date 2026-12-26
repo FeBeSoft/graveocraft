@@ -42,6 +42,9 @@ Composants tiers (licences compatibles avec la GPL-3) :
 - libloading : ISC
 - polices Inter et JetBrains Mono : SIL Open Font License 1.1 (fichier LICENCE-polices-OFL.txt)`,
 
+  // GravéoCraft peut envoyer un rapport : phrase de la déclaration commune à compléter, ici seulement
+  rgpdSauf: ["Rien n'est transmis à FeBe ni à un tiers.", "Rien n'est transmis à FeBe ni à un tiers, sauf si vous l'envoyez vous-même."],
+
   // paragraphe propre à GravéoCraft, affiché après la déclaration commune
   rgpd: `GravéoCraft en particulier : il dialogue avec le programmateur uniquement par l'USB de votre ordinateur. Les contenus des puces, les projets et les réglages restent sur votre ordinateur.
 
