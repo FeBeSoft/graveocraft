@@ -374,13 +374,13 @@ fn w27_erase(dev: &mut Top853, chip: Chip, p: Progress) -> Result<()> {
                 chip.address(&mut c, 0);
                 c.extend(seq("12ff H28 H30"));
                 d.stream(&c, "effacement")?;
-                w27_volts(d, "8c")?;
+                w27_volts(d, chip, "8c")?;
                 d.raw("0e141c00", "14 V sur la broche 22")?;
                 d.raw("0e141e00", "14 V sur la broche 24")?;
                 d.stream(&seq("1b L26 1c H26"), "impulsion de 100 ms")?;
                 d.wait(150, from, from + (to - from) * 0.1, p);
                 d.raw("0e140000", "VPP coupé")?;
-                w27_volts(d, "78")?;
+                w27_volts(d, chip, "78")?;
                 let back = read_all(d, chip, &mut |f| p(from + (to - from) * (0.1 + 0.9 * f)), &mut |_, _| {})?;
                 match check_blank(&back) {
                     Err(e) if i + 1 == W27_TRIES => return Err(e),
@@ -395,12 +395,15 @@ fn w27_erase(dev: &mut Top853, chip: Chip, p: Progress) -> Result<()> {
     )
 }
 
-/// Règle VPP, sortie coupée.
-fn w27_volts(dev: &mut Top853, v: &str) -> Result<()> {
+/// Règle VPP, sortie coupée. Ce réglage coupe aussi VCC : on le redonne, comme TopWin6 avant sa relecture.
+fn w27_volts(dev: &mut Top853, chip: Chip, v: &str) -> Result<()> {
     dev.raw("0e0f0000", "")?;
     dev.raw(&"1b".repeat(25), "attente 250 ms")?;
     dev.raw(&format!("0e0f{v}00"), "réglage de VPP")?;
-    dev.raw("1b1b1b", "attente 30 ms")
+    dev.raw("1b1b1b", "attente 30 ms")?;
+    dev.raw(&chip.vcc(), "VCC")?;
+    dev.raw("1b1a", "")?;
+    check_power(dev)
 }
 
 /// Identifiant du fabricant puis de la puce, avec 12 V sur A9. Il renseigne le journal sans rien bloquer.

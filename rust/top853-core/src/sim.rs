@@ -107,6 +107,9 @@ impl Firmware {
         if self.vpp_pins[28] {
             return 0xff;
         }
+        if self.model == Model::W27 && !self.on() {
+            return 0;
+        }
         if self.model == Model::W27 && self.vpp_pins[30] && self.vpp_volts == 0x78 && self.on() && !self.pins[26] && !self.pins[28] && self.dir == 0x0c {
             return if self.low & 1 == 0 { 0xda } else { 0x08 };
         }
@@ -157,7 +160,8 @@ impl Firmware {
                     self.pulse = false;
                     self.long_pulse = false;
                 }
-                let ready = rise && self.on() && self.vpp_pins[28] && self.pins[28] && self.dir == 0x0f;
+                // TopWin6 efface sans redonner VCC, la simulation l'accepte
+                let ready = rise && (self.on() || self.long_pulse) && self.vpp_pins[28] && self.pins[28] && self.dir == 0x0f;
                 if ready && self.pulse && self.vpp_volts == 0x78 && !self.vpp_pins[30] {
                     let (a, d) = (self.addr(), self.latch);
                     self.burn(a, d);
@@ -318,7 +322,12 @@ impl Firmware {
                 self.written += 1;
             }
             0x0e => match c[1] {
-                0x0f => self.vpp_volts = c[2],
+                0x0f => {
+                    self.vpp_volts = c[2];
+                    // changer VPP coupe aussi VCC : TopWin6 redonne 0e15 après, et sans lui
+                    // la W27C512 de l'essai du 26/12 se relisait à 00
+                    self.vcc = 0;
+                }
                 0x13 => self.vcc_volts = c[2],
                 0x14 => {
                     self.vpp = c[2];
