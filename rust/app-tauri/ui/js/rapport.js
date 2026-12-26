@@ -1,5 +1,5 @@
 /* GravéoCraft : rapport de programmation d'une puce non testée.
-   Texte seul, montré à l'utilisateur, qui l'envoie lui-même. Il ne contient ni les données
+   Texte seul, montré à l'utilisateur, qui l'envoie lui-même (bouton « Envoyer » ou e-mail). Il ne contient ni les données
    de la puce, ni chemin de fichier, ni trame USB.
    `d` : { chip, app, driver, firmware, os, date, op, ok, detail, log, marquage, remarque }. */
 window.GCRapport = (() => {
@@ -36,5 +36,7 @@ window.GCRapport = (() => {
     for (const l of resume(d, t, sep)) { const e = enc(l + '\r\n'); if (debut.length + corps.length + e.length < MAIL_MAX) corps += e; }
     return debut + corps;
   }
-  return { proposer, texte, nom, mail };
+  /** Ce qui part avec le bouton « Envoyer » : le texte affiché, la référence de la puce et le résultat. */
+  const envoi = (d, t = id, sep = ' : ') => ({ v: 1, puce: d.chip.key, ok: !!d.ok, texte: texte(d, t, sep) });
+  return { proposer, texte, nom, mail, envoi };
 })();

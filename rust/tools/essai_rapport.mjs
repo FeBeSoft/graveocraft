@@ -27,6 +27,8 @@ const essais = {
   'e-mail : adresse, objet, corps court'() { const long = { ...base(), remarque: 'é'.repeat(3000) }, u = R.mail('graveocraft@fe-be.fr', long);
     assert(u.startsWith('mailto:graveocraft@fe-be.fr?subject=')); assert(u.length < 2000, u.length); assert(!/[\s"'&]/.test(u.replace('&body=', '')));
     assert(decodeURIComponent(u).includes('SST39SF010')); decodeURIComponent(u); },
+  'envoi direct : le texte affiché, la puce et le résultat, rien d\'autre'() { const e = R.envoi({ ...base(), ok: false });
+    assert.deepEqual(Object.keys(e), ['v', 'puce', 'ok', 'texte']); assert.equal(e.puce, 'SST_SST39SF010'); assert.equal(e.ok, false); assert.equal(e.texte, R.texte({ ...base(), ok: false })); },
 };
 let rates = 0;
 for (const [nom, f] of Object.entries(essais)) try { f(); console.log('ok   ' + nom); } catch (e) { rates++; console.log('RATE ' + nom + ' : ' + e.message); }

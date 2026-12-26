@@ -910,7 +910,7 @@ MICROCHIP_24C02A;Mémoires série;I²C (24Cxx);MICROCHIP;24C02A;DIP-8;8;17;256;P
 MICROCHIP_24LC02;Mémoires série;I²C (24Cxx);MICROCHIP;24LC02;DIP-8;8;17;256;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=1
 MICROCHIP_24C04A;Mémoires série;I²C (24Cxx);MICROCHIP;24C04A;DIP-8;8;17;512;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=1
 MICROCHIP_24LC04;Mémoires série;I²C (24Cxx);MICROCHIP;24LC04;DIP-8;8;17;512;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=1
-MICROCHIP_24LC16;Mémoires série;I²C (24Cxx);MICROCHIP;24LC16;DIP-8;8;17;2048;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=1
+MICROCHIP_24LC16;Mémoires série;I²C (24Cxx);MICROCHIP;24LC16;DIP-8;8;17;2048;P24C853;validee;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=1
 MICROCHIP_24C16;Mémoires série;I²C (24Cxx);MICROCHIP;24C16;DIP-8;8;17;2048;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=1
 MICROCHIP_24C32;Mémoires série;I²C (24Cxx);MICROCHIP;24C32;DIP-8;8;17;4096;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=2
 MICROCHIP_24C64;Mémoires série;I²C (24Cxx);MICROCHIP;24C64;DIP-8;8;17;8192;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=2
@@ -1018,7 +1018,7 @@ STAND_62256_32Kx8;SRAM (test);STAND;STAND;62256 32Kx8;DIP-28;28;7;32768;TESTRAM;
 STAND_62512_64Kx8;SRAM (test);STAND;STAND;62512 64Kx8;DIP-28;28;7;65536;TESTRAM;a_venir;;;;
 STAND_628128_128Kx8;SRAM (test);STAND;STAND;628128 128Kx8;DIP-32;32;5;131072;TESTRAM;validee;read|write|verify;5,0;;engine=sram
 STAND_628256_256Kx8;SRAM (test);STAND;STAND;628256 256Kx8;DIP-28;28;7;32768;TESTRAM;a_venir;;;;
-STAND_628512_512Kx8;SRAM (test);STAND;STAND;628512 512Kx8;DIP-32;32;5;524288;TESTRAM;famille;read|write|verify;5,0;;engine=sram
+STAND_628512_512Kx8;SRAM (test);STAND;STAND;628512 512Kx8;DIP-32;32;5;524288;TESTRAM;validee;read|write|verify;5,0;;engine=sram
 STAND_2464_8Kx8;SRAM (test);STAND;STAND;2464 8Kx8;;0;0;0;TESTRAM;a_venir;;;;
 STAND_24256_32Kx8;SRAM (test);STAND;STAND;24256 32Kx8;;0;0;0;TESTRAM;a_venir;;;;
 STAND_24512_64Kx8;SRAM (test);STAND;STAND;24512 64Kx8;;0;0;0;TESTRAM;a_venir;;;;

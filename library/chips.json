@@ -10,7 +10,7 @@
     "24AA65",
     "24C65"
    ],
-   "datasheet": "",
+   "datasheet": "https://ww1.microchip.com/downloads/en/DeviceDoc/21073K.pdf",
    "image": "24C65.svg"
   },
   {
@@ -22,7 +22,7 @@
     "24LC64",
     "M24C64"
    ],
-   "datasheet": ""
+   "datasheet": "https://www.microchip.com/en-us/product/at24c64d"
   },
   {
    "match": "27C?256(?!\\d)",
@@ -33,7 +33,144 @@
     "AT27C256R",
     "TMS27C256"
    ],
-   "datasheet": ""
+   "datasheet": "https://ww1.microchip.com/downloads/en/DeviceDoc/doc0014.pdf"
+  },
+  {
+   "match": "24(C|LC|AA|FC|WC|CS)0[12](?!\\d)",
+   "title": "24XX02",
+   "description": "EEPROM série I²C de 1 Kbit (24C01, 128 octets) ou 2 Kbit (24C02, 256 octets), adresse sur 1 octet.",
+   "equivalents": [
+    "AT24C02",
+    "24LC02B",
+    "M24C02"
+   ],
+   "datasheet": "https://www.microchip.com/en-us/product/at24c02c"
+  },
+  {
+   "match": "24(C|LC|AA|FC|WC|CS)16(?!\\d)",
+   "title": "24XX16",
+   "description": "EEPROM série I²C 16 Kbit (2K × 8), adresse sur 1 octet, le bloc passe dans l'adresse I²C. Une seule puce par bus.",
+   "equivalents": [
+    "AT24C16",
+    "24LC16B",
+    "M24C16"
+   ],
+   "datasheet": "https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/AT24C16C-16-Kbit-I2C-Serial-EEPROM-DS20006051.pdf"
+  },
+  {
+   "match": "24(C|LC|AA|FC|WC|CS)256(?!\\d)",
+   "title": "24XX256",
+   "description": "EEPROM série I²C 256 Kbit (32K × 8), pages de 64 octets, adresse sur 2 octets.",
+   "equivalents": [
+    "24LC256",
+    "AT24C256",
+    "M24256"
+   ],
+   "datasheet": "https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/24AA256-24LC256-24FC256-256K-I2C-Serial-EEPROM-DS20001203.pdf"
+  },
+  {
+   "match": "24(C|LC|AA|FC|WC|CS)512(?!\\d)",
+   "title": "24XX512",
+   "description": "EEPROM série I²C 512 Kbit (64K × 8), pages de 128 octets, adresse sur 2 octets.",
+   "equivalents": [
+    "24LC512",
+    "AT24C512",
+    "M24512"
+   ],
+   "datasheet": "https://ww1.microchip.com/downloads/en/devicedoc/atmel-8720-seeprom-at24c512c-datasheet.pdf"
+  },
+  {
+   "match": "24(C|LC|AA|FC|WC|CS)\\d+",
+   "title": "24XXxx",
+   "description": "EEPROM série I²C. La datasheet liée est celle de la famille Microchip 24XX, à comparer au marquage de la puce.",
+   "equivalents": [],
+   "datasheet": "https://ww1.microchip.com/downloads/en/DeviceDoc/I2C%20Serial%20EE%20Family%20Data%20Sheet%2021930C.pdf"
+  },
+  {
+   "match": "93(C|LC|AA|CS)?66(?!\\d)",
+   "title": "93C66",
+   "description": "EEPROM série Microwire 4 Kbit, organisée en 512 × 8 ou 256 × 16 selon la broche ORG.",
+   "equivalents": [
+    "AT93C66",
+    "93LC66",
+    "M93C66"
+   ],
+   "datasheet": "https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/AT93C56B-AT93C66B-Microwire-Serial-EEPROM-Industrial-Grade-DS20006260.pdf"
+  },
+  {
+   "match": "28C?64(?!\\d)",
+   "title": "28C64",
+   "description": "EEPROM parallèle 64 Kbit (8K × 8), écrite sous 5 V, sans effacement préalable. La datasheet liée est celle de l'AT28C64B.",
+   "equivalents": [
+    "AT28C64B",
+    "CAT28C64B",
+    "X28C64"
+   ],
+   "datasheet": "https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/AT28C64B-64-Kbit-8Kx8-Parallel-EEPROM-with-Page-Write-and-Software-Data-Protection-DS20006432.pdf"
+  },
+  {
+   "match": "39SF0?(10|20|40)",
+   "title": "SST39SF0x0",
+   "description": "Flash parallèle 5 V de 128, 256 ou 512 Ko (010, 020, 040), secteurs de 4 Ko. À effacer avant d'écrire.",
+   "equivalents": [
+    "SST39SF010A",
+    "SST39SF020A",
+    "SST39SF040"
+   ],
+   "datasheet": "https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/SST39SF010A-SST39SF020A-SST39SF040-Data-Sheet-DS20005022.pdf"
+  },
+  {
+   "match": "89C?2051",
+   "title": "AT89C2051",
+   "description": "Microcontrôleur 8051 à 20 broches, 2 Ko de Flash. Programmation sous 12 V sur la broche RST.",
+   "equivalents": [
+    "AT89C2051-24PU",
+    "AT89C2051-24SU"
+   ],
+   "datasheet": "https://ww1.microchip.com/downloads/en/DeviceDoc/doc0368.pdf"
+  },
+  {
+   "match": "62256(?!\\d)",
+   "title": "62256",
+   "description": "SRAM 256 Kbit (32K × 8), 5 V. Elle perd son contenu sans courant.",
+   "equivalents": [
+    "AS6C62256",
+    "HM62256",
+    "KM62256"
+   ],
+   "datasheet": "https://www.alliancememory.com/wp-content/uploads/AS6C62256-23-March-2016-rev1.2.pdf"
+  },
+  {
+   "match": "62[58]128(?!\\d)",
+   "title": "628128",
+   "description": "SRAM 1 Mbit (128K × 8), 5 V. Elle perd son contenu sans courant.",
+   "equivalents": [
+    "AS6C1008",
+    "HM628128",
+    "TC551001"
+   ],
+   "datasheet": "https://www.alliancememory.com/wp-content/uploads/AS6C1008_Mar_2023V1.2.pdf"
+  },
+  {
+   "match": "62[58]512(?!\\d)",
+   "title": "628512",
+   "description": "SRAM 4 Mbit (512K × 8), 5 V. Elle perd son contenu sans courant.",
+   "equivalents": [
+    "AS6C4008",
+    "HM628512"
+   ],
+   "datasheet": "https://www.alliancememory.com/wp-content/uploads/AS6C4008.pdf"
+  },
+  {
+   "match": "(GAL|ATF|PALCE)16V8",
+   "title": "16V8",
+   "description": "Circuit logique programmable à 20 broches, 8 sorties.",
+   "equivalents": [
+    "ATF16V8B",
+    "GAL16V8D",
+    "PALCE16V8"
+   ],
+   "datasheet": "https://www.microchip.com/en-us/product/atf16v8b"
   }
  ]
 }

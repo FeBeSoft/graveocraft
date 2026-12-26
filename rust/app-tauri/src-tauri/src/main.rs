@@ -8,6 +8,8 @@
 // Pas de console noire, même en version de développement : tout passe par le journal de l'interface.
 #![windows_subsystem = "windows"]
 
+mod rapport;
+
 use base64::Engine;
 use gc_host::api::{DeviceDef, Request};
 use gc_host::{Canceller, Driver, Paths, Session, Sink};
@@ -411,6 +413,42 @@ fn find_datasheet(state: State<AppState>, names: Vec<String>) -> Option<String> 
     None
 }
 
+/// Dossier des datasheets de l'utilisateur, créé s'il manque.
+#[tauri::command]
+fn datasheet_folder(state: State<AppState>) -> Result<String, String> {
+    let d = state.paths.user_library.join("datasheets");
+    std::fs::create_dir_all(&d).map_err(|e| format!("{} : {e}", d.display()))?;
+    Ok(d.display().to_string())
+}
+
+/// Copie un PDF choisi par l'utilisateur dans sa bibliothèque, sous le nom de la puce. Ne remplace jamais un PDF déjà là.
+#[tauri::command]
+async fn add_datasheet(state: State<'_, AppState>, name: String, title: String, label: String) -> Result<Option<String>, String> {
+    let Some(pdf) = rfd::FileDialog::new().set_title(title).add_filter(label, &["pdf"]).pick_file() else { return Ok(None) };
+    copy_datasheet(&pdf, &state.paths.user_library.join("datasheets"), &name).map(|p| Some(p.display().to_string()))
+}
+
+fn copy_datasheet(pdf: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
+    if name.is_empty() || !name.chars().all(char::is_alphanumeric) {
+        return Err(format!("Nom de puce inutilisable pour un fichier : {name}"));
+    }
+    if !std::fs::read(pdf).map_err(|e| format!("{} : {e}", pdf.display()))?.starts_with(b"%PDF") {
+        return Err(format!("Ce fichier n'est pas un PDF : {}", pdf.display()));
+    }
+    let but = dir.join(format!("{name}.pdf"));
+    if but.exists() {
+        return Err(format!("Une datasheet existe déjà : {}", but.display()));
+    }
+    std::fs::create_dir_all(dir).and_then(|_| std::fs::copy(pdf, &but)).map_err(|e| format!("{} : {e}", but.display()))?;
+    Ok(but)
+}
+
+/// Envoie le rapport affiché, sur un clic de l'utilisateur ; rend le code de réponse du site.
+#[tauri::command]
+async fn send_report(report: Value) -> String {
+    rapport::envoyer(&rapport::adresse(), report)
+}
+
 /// Dossiers des langues ajoutées sans recompiler : celui de l'utilisateur d'abord, puis `langues\` à côté de l'exécutable.
 fn language_dirs(p: &Paths) -> [PathBuf; 2] {
     [p.user.join("langues"), p.app.join("langues")]
@@ -476,6 +514,9 @@ fn main() {
             save_file,
             open_path,
             find_datasheet,
+            datasheet_folder,
+            add_datasheet,
+            send_report,
             library_image,
             languages,
             write_file,
@@ -488,7 +529,23 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{read_blocks, read_languages, write_blocks};
+    use super::{copy_datasheet, read_blocks, read_languages, write_blocks};
+
+    #[test]
+    fn datasheet_copiee_sous_le_nom_de_la_puce_sans_rien_remplacer() {
+        let base = std::env::temp_dir().join(format!("gc-datasheet-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let (pdf, txt, dir) = (base.join("doc.pdf"), base.join("faux.pdf"), base.join("library").join("datasheets"));
+        std::fs::write(&pdf, b"%PDF-1.4 essai").unwrap();
+        std::fs::write(&txt, b"bonjour").unwrap();
+        assert!(copy_datasheet(&txt, &dir, "24C65").is_err());
+        assert!(copy_datasheet(&pdf, &dir, "..\\x").is_err());
+        let p = copy_datasheet(&pdf, &dir, "24C65").unwrap();
+        assert_eq!(p, dir.join("24C65.pdf"));
+        assert_eq!(std::fs::read(&p).unwrap(), b"%PDF-1.4 essai");
+        assert!(copy_datasheet(&pdf, &dir, "24C65").is_err());
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn langues_ajoutees_a_cote_de_l_appli() {

@@ -171,7 +171,11 @@ const focusSearch = () => { tab = 'lib'; tabs.lib.click(); $('q').focus(); $('q'
 const FN = { adr: ['Adresse', '#F4F4F4'], gnd: ['Masse', '#4C9AFF'], pwr: ['Alimentation', '#FF5A4E'], bus: ['Bus / données', '#3FD58A'], ctl: ['Contrôle', '#B48CFF'], nc: ['Non connectée', '#FFC82C'] };
 const fnOf = s => /^(VCC|VDD|VPP)$/.test(s) ? 'pwr' : /^(VSS|GND)$/.test(s) ? 'gnd' : s === 'NC' ? 'nc' : /^A\d+$/.test(s) ? 'adr'
   : /^(SDA|SCL|SK|SCK|DI|DO|SI|SO|[OD]\d+|DQ\d+|I\/O\d+|IO\d+|P\d\.\d.*)$/.test(s) ? 'bus' : 'ctl';
-const libFind = (list, c) => { const n = normName(c); for (const e of list || []) { try { if (new RegExp(e.match, 'i').test(n)) return e; } catch { /* expression invalide */ } } return null; };
+/** Première entrée qui correspond au premier mot du nom (« 24C65 » dans « 24C65 8KX8 »), sinon au nom entier. */
+const libFind = (list, c) => {
+  const essai = n => (list || []).find(e => { try { return new RegExp(e.match, 'i').test(n); } catch { return false; /* expression invalide */ } });
+  return essai((c?.name || '').trim().split(/\s+/)[0]) || essai(normName(c)) || null;
+};
 const pinoutOf = c => { const p = libFind(S.boot.library.pinouts, c); return p && c && p.pins.length === c.pins ? p : null; };
 
 /* ===================== ZIF 40 ===================== */
@@ -251,7 +255,9 @@ async function renderInfo() {
   $('info').innerHTML = `
     <div style="display:flex;gap:6px;align-items:center"><span class="badge ${stOf(c)[0]}">${stOf(c)[1]}</span>${c.package ? `<span class="badge s2">${esc(c.package)}</span>` : ''}</div>
     <div class="dsname"><button class="favbtn" id="dsFav" title="${favs().includes(c.key) ? 'Retirer des favoris' : 'Ajouter aux favoris'}"><svg class="ico star${favs().includes(c.key) ? ' on' : ''}"><use href="#i-star"/></svg></button><h2>${esc(c.name)}</h2><span class="grow"></span>
-      <button class="dsico" id="dsOpen" title="${ds.local ? 'Ouvrir la datasheet (PDF local) : ' + esc(ds.local) : lib?.datasheet ? 'Ouvrir la datasheet en ligne' : 'Chercher la datasheet en ligne'}"><svg class="ico" style="width:20px;height:20px"><use href="#${ds.local ? (/\.pdf$/i.test(ds.local) ? 'i-pdf' : 'i-file') : lib?.datasheet ? 'i-web' : 'i-find'}"/></svg></button></div><div class="sub">${esc(c.maker)} · ${esc(c.cat)}${c.group && c.group !== c.maker ? ' · ' + esc(c.group) : ''}</div>
+      <button class="dsico" id="dsOpen" title="${ds.local ? 'Ouvrir la datasheet (PDF local) : ' + esc(ds.local) : lib?.datasheet ? 'Ouvrir la datasheet en ligne' : 'Chercher la datasheet en ligne'}"><svg class="ico" style="width:20px;height:20px"><use href="#${ds.local ? (/\.pdf$/i.test(ds.local) ? 'i-pdf' : 'i-file') : lib?.datasheet ? 'i-web' : 'i-find'}"/></svg></button>
+      ${ds.local ? '' : '<button class="dsico" id="dsAdd" title="Ajouter ma datasheet (PDF)"><svg class="ico" style="width:20px;height:20px"><use href="#i-pdf"/></svg></button>'}
+      <button class="dsico" id="dsDir" title="Ouvrir le dossier de mes datasheets"><svg class="ico" style="width:20px;height:20px"><use href="#i-open"/></svg></button></div><div class="sub">${esc(c.maker)} · ${esc(c.cat)}${c.group && c.group !== c.maker ? ' · ' + esc(c.group) : ''}</div>
     ${lib?.description ? `<p style="margin:0 0 10px;color:var(--ink2)">${esc(lib.description)}</p>` : ''}
     <dl class="kv"><dt>Capacité</dt><dd>${fmtSize(c.size)}</dd><dt>Boîtier</dt><dd>${esc(c.package || '-')}${c.pin1 ? ' · broche 1 en ZIF ' + c.pin1 : ''}</dd>
       <dt>Tension</dt><dd>${c.vcc ? 'VCC ' + String(c.vcc).replace('.', ',') + ' V' : '-'}${c.vpp ? ' · VPP ' + String(c.vpp).replace('.', ',') + ' V' : ''}</dd>
@@ -264,6 +270,11 @@ async function renderInfo() {
 `;
   $('dsFav').onclick = () => { const f = favs(), i = f.indexOf(c.key); i >= 0 ? f.splice(i, 1) : f.push(c.key); saveSettings(); refreshLib(); renderInfo(); };
   $('dsOpen').onclick = () => openDatasheet(c, ds.local, lib);
+  $('dsDir').onclick = () => invoke('datasheet_folder').then(d => invoke('open_path', { target: d })).catch(e => log('err', e));
+  if ($('dsAdd')) $('dsAdd').onclick = async () => {
+    const p = await invoke('add_datasheet', { name: shortName(c), title: tr('Choisir la datasheet'), label: tr('Document PDF') }).catch(e => { log('err', e); return null; });
+    if (p) { log('ok', 'Datasheet ajoutée : ' + p); if (S.chip === c) renderInfo(); }
+  };
 }
 
 /** Ouvre la datasheet : PDF local dans la visionneuse interne (option) ou externe ; sinon page web. */
@@ -1075,7 +1086,14 @@ async function runProgram({ addrs = null, verify = A().verify, label = 'Programm
 }
 
 /* ===================== rapport de programmation d'une puce non testée ===================== */
-const rep = { d: null, vus: new Set() };
+const rep = { d: null, vus: new Set(), envoi: false };
+const REP_CODES = {
+  envoye: 'Rapport envoyé, merci !', deja: 'Ce rapport a déjà été envoyé, merci !',
+  limite: "Trop de rapports envoyés pour l'instant. Réessaie plus tard ou prépare l'e-mail.",
+  lien: "Enlève l'adresse web de la remarque ou du marquage, puis recommence.",
+  taille: "Le rapport est trop long pour l'envoi direct. Prépare l'e-mail.",
+  reseau: "Le site ne répond pas : le rapport n'est pas parti. Réessaie plus tard ou prépare l'e-mail.",
+};
 /** Programme la puce puis, si elle n'est pas encore validée, propose le rapport (une fois par puce et par résultat). */
 async function programReport(opts = {}) {
   if (S.busy || !S.chip) return false;
@@ -1092,18 +1110,33 @@ async function programReport(opts = {}) {
 function openReport(d) {
   rep.d = { ...d, app: appVer(), driver: `${S.drv.name} ${V(S.drv.version)}`, firmware: S.ident?.version || '', os: navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] || '', date: new Date().toLocaleString('fr-FR') };
   $('repChip').textContent = d.chip.name; $('repMark').value = $('repNote').value = '';
-  $('repDone').style.display = 'none'; renderReport(); openWnd('wRep'); $('repMark').focus();
+  repEtat(''); $('repSend').disabled = rep.envoi; renderReport(); openWnd('wRep'); $('repMark').focus();
+}
+/** Message sous le rapport : `ok`, `bad` ou neutre ; `mail` montre la consigne de l'e-mail. */
+function repEtat(texte, etat = '', mail = false) {
+  $('repState').textContent = texte; $('repState').className = 'repok ' + etat; $('repState').style.display = texte ? '' : 'none';
+  $('repDone').style.display = mail ? '' : 'none';
 }
 const repArgs = () => [{ ...rep.d, marquage: $('repMark').value, remarque: $('repNote').value }, tr, window.GC_I18N.code === 'fr' ? ' : ' : ': '];
 const renderReport = () => { $('repText').textContent = GCRapport.texte(...repArgs()); };
-$('repMark').oninput = $('repNote').oninput = renderReport;
+$('repMark').oninput = $('repNote').oninput = () => { renderReport(); $('repSend').disabled = rep.envoi; };
 const repSave = () => saveOut('save_file', { name: GCRapport.nom(rep.d), bytes: Array.from(new TextEncoder().encode('\ufeff' + GCRapport.texte(...repArgs()))), kind: 'txt' }).catch(e => log('err', e));
 $('repSave').onclick = async () => { const p = await repSave(); if (p) log('ok', 'Rapport enregistré : ' + p); };
 $('repCopy').onclick = async () => { await navigator.clipboard.writeText(GCRapport.texte(...repArgs())).catch(() => {}); log('info', 'Rapport copié'); };
 $('repMail').onclick = async () => {
   const p = await repSave(); if (!p) return;
-  log('ok', 'Rapport enregistré : ' + p); $('repDone').style.display = '';
+  log('ok', 'Rapport enregistré : ' + p); repEtat('', '', true);
   invoke('open_path', { target: GCRapport.mail(AB.contact, ...repArgs()) }).catch(e => log('err', e));
+};
+/** Envoi direct, seulement sur ce clic : le texte transmis est celui qui est affiché. */
+$('repSend').onclick = async () => {
+  if (rep.envoi) return;
+  const d = rep.d; rep.envoi = true; $('repSend').disabled = true; repEtat('Envoi en cours…');
+  const code = await invoke('send_report', { report: GCRapport.envoi(...repArgs()) }).catch(() => 'reseau');
+  rep.envoi = false;
+  const fait = code === 'envoye' || code === 'deja', m = REP_CODES[code] || "Le site a refusé le rapport. Prépare plutôt l'e-mail.";
+  log(fait ? 'ok' : 'err', m);
+  if (rep.d === d) { repEtat(m, fait ? 'ok' : 'bad'); $('repSend').disabled = fait; } else $('repSend').disabled = false;
 };
 const cmdIdentify = () => run('Identification', [['now', 'Recherche I²C']], async () => {
   jobProgress('Identification');
@@ -1589,7 +1622,7 @@ const HELP = {
     <p>La recherche (${kb('Ctrl K')} ou ${kb('/')}) cherche dans toutes les puces ; ${kb('Entrée')} choisit la première.</p><p>La liste des puces est fournie par la DLL du programmateur (devices.csv).</p>`],
   zif: ['ZIF et datasheet', `<p>Le ZIF montre où placer la puce : broche 1 en face du numéro indiqué, encoche vers le levier. Survole une broche pour connaître sa fonction.</p>
     <table><tr><td style="color:#888">blanc</td><td>adresse (A0…)</td></tr><tr><td style="color:#4C9AFF">bleu</td><td>masse (GND, VSS)</td></tr><tr><td style="color:#FF5A4E">rouge</td><td>alimentation (VCC, VPP)</td></tr><tr><td style="color:#3FD58A">vert</td><td>bus et données (SDA, SCL, D0…)</td></tr><tr><td style="color:#C9A000">jaune</td><td>non connectée (NC)</td></tr><tr><td style="color:#B48CFF">violet</td><td>contrôle (/CE, /OE, WP…)</td></tr></table>
-    <p><b>Datasheet ›</b> affiche la fiche de la puce et son brochage ; « Ouvrir la datasheet » ouvre le PDF de library\\datasheets, sinon une recherche en ligne.</p>`],
+    <p><b>Datasheet ›</b> affiche la fiche de la puce et son brochage ; l'icône à côté du nom ouvre ton PDF, sinon la page du fabricant ou une recherche en ligne.</p><p><b>Ajouter ma datasheet</b> copie un PDF dans ta bibliothèque personnelle, sous le nom de la puce. Le bouton dossier ouvre cet emplacement : on peut y déposer des PDF nommés comme la puce, par exemple 24C65.pdf.</p><p>Pour ajouter un brochage, crée un fichier pinouts.json dans %APPDATA%\\GraveoCraft\\library, sur le modèle de celui de library\\, puis relance GravéoCraft.</p>`],
   tampon: ['Tampon', `<p>Le tampon a la taille de la puce choisie et s'affiche par pages de 512 octets : ${kb('«')} ${kb('‹')} liste des pages ${kb('›')} ${kb('»')}, ou ${kb('Pg↑')} ${kb('Pg↓')}. La barre verticale résume toutes les pages (rouge : divergence, gris : vierge).</p>
     <p>Il est en <b>lecture seule</b>. Le bouton <b>Édition</b> permet de cliquer un octet puis de taper sa valeur en hexadécimal (flèches pour se déplacer). En sortant de l'édition, GravéoCraft demande de valider ou d'annuler les modifications.</p>
     <p><b>Sélection</b> : glisser à la souris, ${kb('Maj')} + clic ou ${kb('Maj')} + flèches, ${kb('Ctrl A')} pour tout. Le clic droit copie (hexadécimal, tableau C, Base64, texte), exporte, colle, remplit ou pose un signet. ${kb('Ctrl Z')} / ${kb('Ctrl Y')} annulent et rétablissent toute modification du tampon (saisie, collage, remplissage, ouverture, lecture).</p>
@@ -1599,7 +1632,7 @@ const HELP = {
   signets: ['Signets, recherche, structure', `<p>Bouton <b>Signets</b> de la barre du tampon. Trois onglets :</p><p><b>Signets</b> : des repères nommés sur une adresse ou une plage (${kb('Ctrl B')}), soulignés en couleur dans le tampon. Ils sont gardés dans les projets et les images .gci.</p><p><b>Recherche</b> : la liste des occurrences, avec les octets autour.</p><p><b>Structure</b> : un modèle décode les zones connues d'une ROM (vecteurs Z80, 8051, 6502, 68000, en-tête MSX, ROM d'extension PC…) et vérifie les valeurs attendues. Les modèles sont dans library\\templates.json : on peut en ajouter.</p>`],
   inspecteur: ['Inspecteur', `<p>Bouton à droite des flèches annuler / rétablir, ou ${kb('Ctrl I')}. La fenêtre montre les octets à partir du curseur lus de plusieurs façons : sur 8 bits (non signé, signé, binaire, caractère), puis sur 16 et 32 bits, octet faible d'abord (Z80, 8051, x86, AVR) ou octet fort d'abord (68000), en entier ou en flottant.</p><p>Exemple : <span class="mono">00 C0</span> se lit <span class="mono">C000</span> octet faible d'abord, une adresse de saut Z80.</p><p>Taper une valeur puis ${kb('Entrée')} écrit les octets correspondants ; ${kb('Ctrl Z')} annule.</p>`],
   serie: ['Programmation en série', `<p>Bouton <b>Série</b> de la barre d'outils. Pour programmer plusieurs puces identiques, chacune avec son numéro de série : adresse dans le tampon, format (binaire octet faible ou fort d'abord, BCD, texte décimal ou hexadécimal), taille, premier numéro et pas.</p><p>Pour chaque puce : GravéoCraft place le numéro dans le tampon, écrit toute la puce, vérifie, puis passe au numéro suivant et attend la puce suivante (${kb('Entrée')}). Pour les EEPROM I²C, il peut détecter tout seul qu'une puce a été retirée puis remise.</p><p>En cas d'échec : refaire le même numéro, le passer, ou arrêter. Le prochain numéro est gardé dans les réglages et dans le projet, pour reprendre plus tard. La zone du numéro reprend son contenu d'origine à la fin.</p>`],
-  rapport: ['Rapport de programmation', `<p>Après la programmation d'une puce marquée « Même famille », GravéoCraft propose un rapport : puce, résultat, versions et dernières lignes du journal. Tu peux y ajouter le marquage lu sur la puce et une remarque.</p><p>Il ne contient ni les données de la puce, ni tes dossiers. <b>Préparer l'e-mail</b> enregistre le fichier puis ouvre ta messagerie : joins le fichier et envoie-le. Rien ne part tout seul.</p><p>Pour ne plus le proposer : Options › Opérations › Rapport.</p>`],
+  rapport: ['Rapport de programmation', `<p>Après la programmation d'une puce marquée « Même famille », GravéoCraft propose un rapport : puce, résultat, versions et dernières lignes du journal. Tu peux y ajouter le marquage lu sur la puce et une remarque.</p><p>Il ne contient ni les données de la puce, ni tes dossiers. <b>Envoyer</b> le transmet à FeBe par le site graveocraft.fe-be.fr. Sans connexion, <b>Préparer l'e-mail</b> enregistre le fichier puis ouvre ta messagerie : joins le fichier et envoie-le. Rien ne part tout seul.</p><p>Pour ne plus le proposer : Options › Opérations › Rapport.</p>`],
   projets: ['Projets', `<p>Un projet (.gcp) garde ensemble la puce, le fichier source (son chemin, pas une copie), les options du tampon et des opérations, les réglages du programmateur, les signets et le modèle de structure.</p><p>À l'ouverture, GravéoCraft choisit la puce, recharge le fichier (même s'il a été recompilé entre-temps) et remet les options. Si le tampon n'a pas de fichier (lecture d'une puce), ses données sont gardées dans le projet.</p><p>Menu de la flèche à droite d'Enregistrer : Enregistrer le projet, Enregistrer le projet sous, Fermer le projet.</p>`],
   comparaison: ['Comparaison', `<p>Source à gauche, puce (ou fichier) à droite, différences en rouge, liste des adresses à droite. Précédente / Suivante parcourent les divergences.</p><p>« Reprogrammer les octets différents » réécrit seulement ces octets puis vérifie.</p>`],
   journal: ['Journal', `<p>Les dernières lignes sont en bas de l'écran ; un clic ouvre le journal complet : recherche, filtres par type (trames USB comprises), copier, enregistrer, effacer.</p>`],

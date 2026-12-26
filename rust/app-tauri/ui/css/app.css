@@ -661,3 +661,4 @@ a.lnk:hover, .lnk:hover { text-decoration:underline; }
 .repb .txtbox { margin:0; font-size:12px; line-height:1.5; max-height:300px; user-select:text; flex:none; }
 .repb small { color:var(--muted); line-height:1.5; }
 .repok { padding:10px 12px; border-radius:8px; border:1px solid var(--accline); background:var(--accbg); color:var(--ink); line-height:1.5; }
+.repok.bad { border-color:var(--err); background:none; }
