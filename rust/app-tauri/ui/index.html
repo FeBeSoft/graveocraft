@@ -64,17 +64,6 @@
 </defs></svg>
 
 <div class="app">
-  <!-- ===== barre du haut ===== -->
-  <header class="top">
-    <div class="brand"><img alt="" src="img/icon-64.png">GravéoCraft</div>
-    <div class="crumb" id="crumb"></div>
-    <span class="grow"></span>
-    <button class="pill off" id="connPill" title="Programmateur"></button>
-    <button class="iconbtn" id="helpBtn" title="Aide (F1)"><svg class="ico"><use href="#i-help"/></svg></button>
-    <button class="iconbtn" id="themeBtn" title="Thème clair / sombre"><svg class="ico"><use href="#i-sun"/></svg></button>
-    <button class="iconbtn" id="optBtn" title="Options"><svg class="ico"><use href="#i-gear"/></svg></button>
-  </header>
-
   <!-- ===== grosse barre d'icônes ===== -->
   <nav class="toolbar" aria-label="Opérations" data-help="barre">
     <div class="tgroup"><span class="glabel">Fichier</span><div class="row">
@@ -98,6 +87,10 @@
       <button class="tb" data-cmd="goto" title="Aller à une adresse (Ctrl G)"><svg class="big"><use href="#i-goto"/></svg><span class="lbl">Aller à</span></button>
       <button class="tb" data-cmd="find" title="Chercher des octets ou un texte (Ctrl F)"><svg class="big"><use href="#i-find"/></svg><span class="lbl">Chercher</span></button>
     </div></div>
+    <div class="tbright">
+      <button class="pill off" id="connPill" title="Programmateur"></button>
+      <div class="tbicons"><button class="iconbtn" id="helpBtn" title="Aide (F1)"><svg class="ico"><use href="#i-help"/></svg></button><button class="iconbtn" id="themeBtn" title="Thème clair / sombre"><svg class="ico"><use href="#i-sun"/></svg></button><button class="iconbtn" id="optBtn" title="Options"><svg class="ico"><use href="#i-gear"/></svg></button></div>
+    </div>
   </nav>
 
   <div class="body">

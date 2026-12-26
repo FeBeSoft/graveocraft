@@ -17,6 +17,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+/// Étape de la version, affichée après le numéro : à mettre à jour à chaque publication (vide pour une version finale).
+const STAGE: &str = "bêta 20261226";
+
 struct AppState {
     drivers: Vec<Driver>,
     load_errors: Vec<String>,
@@ -153,7 +156,14 @@ fn boot(state: State<AppState>) -> Value {
             "templates": library_list(p, "templates.json", "templates"),
         },
         "version": env!("CARGO_PKG_VERSION"),
+        "stage": STAGE,
     })
+}
+
+/// Titre de la fenêtre : fichier, puce et version de l'appli.
+#[tauri::command]
+fn set_title(window: tauri::Window, title: String) -> Result<(), String> {
+    window.set_title(&title).map_err(|e| e.to_string())
 }
 
 /// Base de puces d'un pilote (lue dans son CSV).
@@ -364,6 +374,7 @@ fn main() {
         .manage(AppState { drivers, load_errors, paths, session: Mutex::new(None), canceller: Mutex::new(None) })
         .invoke_handler(tauri::generate_handler![
             boot,
+            set_title,
             devices,
             driver_sheet,
             connect,

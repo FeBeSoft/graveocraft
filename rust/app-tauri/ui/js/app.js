@@ -18,8 +18,9 @@ const shortName = c => ((c?.name || '').match(/^[A-Za-z0-9]+/) || [c?.name || ''
 const normName = c => (c?.name || '').toUpperCase().replace(/\s+/g, '');
 const STATUS = { validee: ['s0', '● Validée'], famille: ['s1', '◐ Même famille'], a_venir: ['s2', '○ À venir'] };
 const stOf = c => STATUS[c?.status] || STATUS.a_venir;
-/** « 0.1.0 » → « V0.01R0 » : V version, .00 build, R réalisation. */
-const V = v => { const [a, b, c] = String(v || '0.0.0').split('.').map(n => parseInt(n, 10) || 0); return `V${a}.${String(b).padStart(2, '0')}R${c}`; };
+/** Version en clair : « v0.1.0 », et « v0.1.0 bêta 20261226 » pour l'appli. */
+const V = v => 'v' + (v || '0.0.0');
+const appVer = () => window.GC_I18N.t(V(S.boot.version) + (S.boot.stage ? ' ' + S.boot.stage : ''));
 const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 
 /* ===================== état ===================== */
@@ -289,7 +290,7 @@ function pickChip(c, quiet) {
   const r = recents(), i = r.indexOf(c.key); if (i >= 0) r.splice(i, 1); r.unshift(c.key); r.length = Math.min(r.length, 12);
   S.settings.lastChip[S.drv.id] = c.key; saveSettings();
   curCat = c.cat; curMaker = c.maker; if (!$('q').value) level = 2;
-  renderCrumb();
+  renderTitle();
   $('chName').textContent = c.name;
   const st = stOf(c); $('chSt').className = 'badge ' + st[0]; $('chSt').textContent = st[1];
   $('chPkg').textContent = c.package || '-';
@@ -401,7 +402,7 @@ function renderStats() {
   const has = S.size > 0, kind = A().sumType || 'sum16', second = kind === 'crc32' ? 'sum16' : 'crc32';
   const put = (id, k) => { const v = has ? GCFile.digest(k, S.buf) : '-'; $(id + 'L').textContent = GCFile.SUMS[k][0]; $(id).textContent = v.length > 8 ? v.slice(0, 8) + '…' : v.length === 8 ? v.slice(0, 4) + ' ' + v.slice(4) : v; $(id).title = has ? `${GCFile.SUMS[k][0]} : ${v} (clic : copier)` : ''; $(id).dataset.v = has ? v : ''; };
   put('stSum', kind); put('stCrc', second);
-  $('stFile').textContent = S.bufName || '-'; $('stFile').title = S.bufPath || '';
+  $('stFile').textContent = S.bufName || '-'; $('stFile').title = S.bufPath || ''; renderTitle();
   const d = S.cmp?.kind === 'chip' ? S.cmp.diffs.length : null;
   $('stChip').innerHTML = d == null ? (S.lastRead ? '<span style="color:var(--ok)">= puce</span>' : '-') : d ? `<span style="color:var(--err)">≠ ${d} octet${d > 1 ? 's' : ''}</span>` : '<span style="color:var(--ok)">= puce</span>';
   let nf = 0; for (let i = 0; i < S.size; i++) if (S.buf[i] !== 0xff) nf++;
@@ -660,7 +661,7 @@ async function saveProject(as) {
   if (path) { try { await invoke('write_file', { path, bytes }); } catch (e) { return log('err', e); } }
   else { path = await invoke('save_file', { name: `${p.name}.gcp`, bytes, kind: 'gcp' }).catch(e => log('err', e)); if (!path) return; }
   S.proj = { path, name: path.split(/[\\/]/).pop().replace(/\.gcp$/i, ''), notes: p.notes };
-  log('ok', `Projet enregistré : ${path}${p.file ? '' : ' (données du tampon incluses, pas de fichier source)'}`); renderCrumb();
+  log('ok', `Projet enregistré : ${path}${p.file ? '' : ' (données du tampon incluses, pas de fichier source)'}`); renderTitle();
 }
 async function openProject(path, bytes) {
   let p; try { p = GCFile.parseProject(new TextDecoder().decode(bytes)); } catch (e) { return log('err', `Projet illisible : ${e.message || e}`); }
@@ -679,13 +680,15 @@ async function openProject(path, bytes) {
   S.marks = Array.isArray(p.marks) ? p.marks : [];
   S.tpl = p.template ? (S.boot.library.templates || []).find(t => t.id === p.template.id) || null : null; S.tplOn = !!p.template?.on;
   log('ok', `Projet ${S.proj.name} ouvert : ${c.name}${p.file ? ' · ' + p.file.name : ''}${S.marks.length ? ` · ${S.marks.length} signet(s)` : ''}`);
-  renderCrumb(); renderAll();
+  renderTitle(); renderAll();
 }
-function closeProject() { if (!S.proj) return; log('info', `Projet ${S.proj.name} fermé`); S.proj = null; renderCrumb(); }
-function renderCrumb() {
-  const c = S.chip; if (!c) return;
-  $('crumb').innerHTML = (S.proj ? `<span class="sep">/</span><span class="proj" title="${esc(S.proj.path)}">Projet ${esc(S.proj.name)}</span>` : '') +
-    `<span class="sep">/</span><span>${esc(c.cat)}</span><span class="sep">/</span><span>${esc(c.maker)}</span><span class="sep">/</span><b>${esc(c.name)}</b>`;
+function closeProject() { if (!S.proj) return; log('info', `Projet ${S.proj.name} fermé`); S.proj = null; renderTitle(); }
+/** Barre de titre de Windows : « fichier - puce - GravéoCraft v0.1.0 bêta AAAAMMJJ ». */
+let titre = '';
+function renderTitle() {
+  if (!S.boot) return;
+  const t = [S.proj?.name || S.bufName, S.chip?.name, 'GravéoCraft ' + appVer()].filter(Boolean).join(' - ');
+  if (t !== titre) { titre = t; invoke('set_title', { title: t }).catch(() => {}); }
   $('closeProj').style.display = S.proj ? '' : 'none';
 }
 
@@ -1216,7 +1219,7 @@ document.querySelectorAll('.wnd').forEach(w => {
 const tog = (k, l, d) => ({ t: 'bool', k, l, d }), num = (k, l, d, u, min, max) => ({ t: 'number', k, l, d, u, min, max });
 const OPT = {
   general: { g: 'Application', n: 'Général', i: 'i-gear', d: "Comportement général de l'application.", tabs: {
-    'Interface': [{ t: 'theme', l: 'Thème', d: 'Aussi accessible par le bouton soleil de la barre du haut.' }, tog('autoConnect', 'Se connecter au programmateur au démarrage', 'Si un programmateur est branché.'), { t: 'sel', k: 'lang', l: 'Langue', d: 'Fichiers de traduction dans ui\\lang\\. Prise en compte au prochain démarrage.', choices: LANGS }],
+    'Interface': [{ t: 'theme', l: 'Thème', d: "Aussi accessible par le bouton soleil, à droite de la barre d'icônes." }, tog('autoConnect', 'Se connecter au programmateur au démarrage', 'Si un programmateur est branché.'), { t: 'sel', k: 'lang', l: 'Langue', d: 'Fichiers de traduction dans ui\\lang\\. Prise en compte au prochain démarrage.', choices: LANGS }],
     'Mises à jour': [{ t: 'text', k: 'updateSrc', l: 'Fichier version.json', d: 'Adresse web ou chemin local (dossier partagé, clé USB). Vide : pas de vérification, les mises à jour se font à la main.' }, tog('updateAuto', 'Vérifier au démarrage', 'Seulement si un fichier version.json est indiqué.')],
   } },
   ops: { g: 'Application', n: 'Opérations', i: 'i-write', d: 'Lecture, écriture et vérification.', tabs: {
@@ -1297,7 +1300,7 @@ const KEYS = [['F1', 'Aide'], ['F2', 'Identifier'], ['F5', 'Lire'], ['F6', 'Vier
   ['Maj ←→↑↓', 'Étendre la sélection'], ['Ctrl B', 'Ajouter un signet'], ['Ctrl I', 'Inspecteur'], ['Ctrl G', 'Aller à'], ['Ctrl F', 'Chercher'], ['F3', 'Occurrence suivante'], ['Maj F3', 'Occurrence précédente'], ['Ctrl K', 'Rechercher une puce'],
   ['Pg↑', 'Page précédente'], ['Pg↓', 'Page suivante'], ['Début', 'Première page'], ['Fin', 'Dernière page'], ['Échap', 'Fermer, désélectionner']];
 function aboutText() {
-  return [`GravéoCraft ${V(S.boot.version)} (${S.boot.version})`, `Pilotes : ${S.boot.drivers.map(d => `${d.name} ${V(d.version)} (${d.path})`).join(', ') || 'aucun'}`,
+  return [`GravéoCraft ${appVer()}`, `Pilotes : ${S.boot.drivers.map(d => `${d.name} ${V(d.version)} (${d.path})`).join(', ') || 'aucun'}`,
     `Bibliothèque : ${S.boot.paths.library || 'introuvable'} (${S.boot.library.pinouts.length} brochages, ${S.boot.library.chips.length} fiches)`, `Réglages : ${S.boot.paths.user}`,
     S.conn ? `Programmateur : ${S.conn.name} sur ${S.conn.port}, firmware ${S.ident?.version || '?'}` : 'Programmateur : non connecté', `Windows : ${navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] || navigator.platform}`].join('\r\n');
 }
@@ -1310,7 +1313,7 @@ function aboutPart(part) {
   if (part === 'soft') {
     const com = Object.fromEntries(COM.liens || []), able = S.devices.filter(d => d.ops?.length).length;
     return `<div class="absoft"><img src="img/icon-192.png" alt="">
-      <div><div class="abhead"><h2>${name}</h2><span class="abpill">${V(b.version)}</span><span class="grow"></span>
+      <div><div class="abhead"><h2>${name}</h2><span class="abpill">${appVer()}</span><span class="grow"></span>
         ${link('Contact', 'i-mail', 'mailto:' + AB.contact, AB.contact)}${link('Site', 'i-web', AB.site)}${com.Facebook ? link('Facebook', 'i-people', com.Facebook) : ''}${com.Patreon ? link('Patreon', 'i-heart', com.Patreon) : ''}${link('GitHub', 'i-code', AB.github)}</div>
       <dl class="kv"><dt>Auteur</dt><dd>${esc(AB.author)}</dd><dt>Droits</dt><dd>${esc(AB.copyright)}</dd><dt>Licence</dt><dd>${esc(AB.license)}</dd>
         <dt>RGPD</dt><dd title="Déclaration RGPD FeBe : version ${esc(COM.rgpdVersion)}">${esc(COM.rgpdReference)}</dd><dt>Bibliothèque</dt><dd>Tauri ${esc(crateVer('tauri'))}</dd></dl></div></div>
@@ -1324,7 +1327,7 @@ function aboutPart(part) {
   if (part === 'sources') return `<div class="abscroll"><div class="srcs">${(AB.sources || []).map(([t, crate, d, u]) => `<div class="src"><b>${esc(t)}${crateVer(crate) ? ` <small>${esc(crateVer(crate))}</small>` : ''}</b><span>${esc(d)}</span><span class="lnk" data-url="${esc(u)}" title="${esc(u)}">${esc(u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</span></div>`).join('')}</div><h3>Remerciements</h3><div class="txtbox" style="max-height:none">${esc(AB.thanks)}</div></div>`;
   if (part === 'update') {
     const badge = (n, v) => `<span class="abbadge"><span>${esc(n)}</span><b>${esc(v)}</b></span>`;
-    return `<div class="abscroll"><div class="abhead"><h2>${name}</h2><span class="abpill">${V(b.version)}</span></div>
+    return `<div class="abscroll"><div class="abhead"><h2>${name}</h2><span class="abpill">${appVer()}</span></div>
       ${updSrc() ? `<div class="upd" id="updBox">${updateHtml(S.update)}</div><div style="margin-top:10px"><button class="prim" id="updCheck"><svg class="ico" style="width:14px"><use href="#i-web"/></svg>Vérifier maintenant</button></div>` : `<div class="upd">${esc(AB.maj)}</div>`}
       <h3>Pilotes de programmateurs</h3><div class="abbadges">${b.drivers.map(d => badge(d.name, V(d.version))).join('') || 'aucun'}</div>
       <h3>Versions des sources utilisées</h3><div class="abbadges">${(COM.versions || []).map(([n, v]) => badge(n, v)).join('')}</div><p style="color:var(--muted)">Lues dans Cargo.lock à la compilation.</p></div>`;
@@ -1440,7 +1443,7 @@ function renderSheet() {
   $('shTabs').innerHTML = tabs.map(t => `<button class="${t === S.shTab ? 'on' : ''}" data-st="${esc(t)}">${esc(t)}</button>`).join('');
   const g = groups.find(x => x.title === S.shTab);
   $('shBody').innerHTML = g ? `<dl class="kv">${g.rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${linkify(b)}</dd>`).join('')}</dl>`
-    : `<dl class="kv"><dt>Pilote installé</dt><dd>${esc(S.drv.name)} ${V(S.drv.version)} (${esc(S.drv.version)})</dd><dt>Fichier</dt><dd class="mono" style="font-size:11.5px">${esc(S.drv.path)}</dd>
+    : `<dl class="kv"><dt>Pilote installé</dt><dd>${esc(S.drv.name)} ${V(S.drv.version)}</dd><dt>Fichier</dt><dd class="mono" style="font-size:11.5px">${esc(S.drv.path)}</dd>
         <dt>Firmware lu</dt><dd>${esc(S.ident?.version || (S.conn ? '-' : 'non connecté'))}</dd><dt>Configuration</dt><dd class="mono" style="font-size:11.5px">${esc(S.boot.paths.user + '\\drivers\\' + S.drv.id + '.json')}</dd></dl>
        ${updSrc() ? `<div class="upd" id="shUpd">${updateHtml(S.update)}</div><div style="margin-top:10px"><button class="ghost" id="shUpdBtn"><svg class="ico" style="width:13px"><use href="#i-web"/></svg>Vérifier les mises à jour</button></div>` : '<div class="upd">Pas encore de site : un nouveau pilote se met à jour à la main, en remplaçant la DLL dans drivers\\.</div>'}
        <p style="color:var(--muted);margin-top:10px">Le firmware du ${esc(sh.model)} n'est pas mis à jour par GravéoCraft : il reste celui d'origine.</p>`;
@@ -1549,7 +1552,7 @@ addEventListener('keydown', e => {
     S.boot = await invoke('boot');
     S.settings = merge(structuredClone(DEFAULTS), S.boot.settings || {});
     if (syncLang()) { location.reload(); return; }
-    setTheme(S.settings.theme); $('sbVer').textContent = V(S.boot.version);
+    setTheme(S.settings.theme); $('sbVer').textContent = appVer(); renderTitle();
     for (const e of S.boot.errors) log('err', 'Pilote : ' + e);
     if (!S.boot.library.pinouts.length) log('warn', 'Bibliothèque commune introuvable (dossier library\\) : broches sans couleur.');
     S.drv = S.boot.drivers.find(d => d.id === S.settings.driver) || S.boot.drivers[0] || null;
