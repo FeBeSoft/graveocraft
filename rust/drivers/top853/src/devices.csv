@@ -855,7 +855,7 @@ ATMEL_AT24C08;Mémoires série;I²C (24Cxx);ATMEL;AT24C08;DIP-8;8;17;1024;P24C85
 ATMEL_AT24RF08;Mémoires série;Autres série;ATMEL;AT24RF08;DIP-8;8;17;1024;P24;a_venir;;;;
 ATMEL_AT24C16;Mémoires série;I²C (24Cxx);ATMEL;AT24C16;DIP-8;8;17;2048;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=1
 ATMEL_AT24C32;Mémoires série;I²C (24Cxx);ATMEL;AT24C32;DIP-8;8;17;4096;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=2
-ATMEL_AT24C64;Mémoires série;I²C (24Cxx);ATMEL;AT24C64;DIP-8;8;17;8192;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=2
+ATMEL_AT24C64;Mémoires série;I²C (24Cxx);ATMEL;AT24C64;DIP-8;8;17;8192;P24C853;validee;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=2
 ATMEL_AT24C128;Mémoires série;I²C (24Cxx);ATMEL;AT24C128;DIP-8;8;17;16384;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=2
 ATMEL_AT24C256;Mémoires série;I²C (24Cxx);ATMEL;AT24C256;DIP-8;8;17;32768;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=2
 ATMEL_AT24C512;Mémoires série;I²C (24Cxx);ATMEL;AT24C512;DIP-8;8;17;65536;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=2
