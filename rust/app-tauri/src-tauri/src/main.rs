@@ -9,6 +9,7 @@
 #![windows_subsystem = "windows"]
 
 mod rapport;
+mod web;
 
 use base64::Engine;
 use gc_host::api::{DeviceDef, Request};
@@ -341,7 +342,7 @@ async fn check_update(url: String) -> Result<Value, String> {
         let t = std::fs::read_to_string(&url).map_err(|e| format!("{url} : {e}"))?;
         return serde_json::from_str(&t).map_err(|e| format!("{url} illisible : {e}"));
     }
-    let r = ureq::get(&url).timeout(std::time::Duration::from_secs(8)).call().map_err(|e| e.to_string())?;
+    let r = web::agent().get(&url).timeout(std::time::Duration::from_secs(8)).call().map_err(|e| e.to_string())?;
     r.into_json::<Value>().map_err(|e| format!("réponse illisible : {e}"))
 }
 

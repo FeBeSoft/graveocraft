@@ -19,7 +19,7 @@ pub fn adresse() -> String {
 
 /// Envoie `rapport` et rend le code du script : `envoye`, `deja`, `limite`, `lien`… `reseau` si le site ne répond pas.
 pub fn envoyer(url: &str, rapport: Value) -> String {
-    let r = ureq::post(url).set("X-GraveoCraft", "1").timeout(Duration::from_secs(20)).send_json(rapport);
+    let r = crate::web::agent().post(url).set("X-GraveoCraft", "1").timeout(Duration::from_secs(20)).send_json(rapport);
     let r = match r {
         Ok(r) | Err(ureq::Error::Status(_, r)) => r,
         Err(_) => return "reseau".into(),

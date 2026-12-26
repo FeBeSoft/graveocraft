@@ -17,4 +17,6 @@ serde_json = "1"
 gc-host = { path = "../../crates/gc-host" }
 rfd = "0.15"
 base64 = "0.22"
-ureq = { version = "2", features = ["json"] }
+# TLS de Windows : un antivirus qui analyse le HTTPS n'est reconnu que par le magasin de certificats du système
+ureq = { version = "2", default-features = false, features = ["gzip", "json", "native-tls"] }
+native-tls = "0.2"
