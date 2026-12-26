@@ -994,7 +994,7 @@ async function runProgram({ addrs = null, verify = A().verify, label = 'Programm
     jobProgress(label, diffOnly ? 0.2 : 0, verify ? 0.75 : 1);
     if (erase && list.length === size) await call({ op: 'erase', device: S.chip.key });
     else await call({ op: 'write', device: S.chip.key, addrs: list.length === size ? [] : list, params: { wait: A().wait } }, target);
-    stepUpdate(w, 'done'); log('ok', `Écriture terminée en ${elapsed()}`);
+    stepUpdate(w, 'done'); log('ok', `${erase ? 'Effacement terminé' : 'Écriture terminée'} en ${elapsed()}`);
     if (erase) { record(0, S.buf.slice(), target, 'effacement'); S.buf.set(target); S.bufName = ''; S.bufPath = null; S.modified = false; }
     if (verify) { stepUpdate(w + 1, 'now'); cFollow = true; const back = await readChip('other', 'Vérification', 0.75, 1, true); finishCompare(back, job.steps, w + 1); }
     else { S.lastRead = target.slice(); S.cmp = null; jobSet('ok', label + ' terminée', `${elapsed()} · ${list.length} octet(s)`, 1); jobAction('', '', null); }

@@ -572,6 +572,7 @@
   "Lecture de {0} ({1} octets)…": "Reading {0} ({1} bytes)…",
   "Lecture terminée en {0} - {1}": "Read complete in {0} - {1}",
   "Écriture terminée en {0}": "Write complete in {0}",
+  "Effacement terminé en {0}": "Erase complete in {0}",
   "{0} de {1} octet(s)…": "{0} of {1} byte(s)…",
   "Vérification OK : identique octet pour octet ({0})": "Verification OK: identical byte for byte ({0})",
   "Vérification : {0} octet(s) différent(s), premier à {1} (lu {2}, attendu {3})": "Verification: {0} differing byte(s), first at {1} (read {2}, expected {3})",
