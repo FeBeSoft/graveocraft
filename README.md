@@ -34,17 +34,27 @@ L'interface est indépendante du matériel : chaque programmateur est géré par
 
 ## Télécharger / Download
 
-La première bêta, **0.1.0**, est dans les [Releases](https://github.com/FeBeSoft/graveocraft/releases) : un zip pour Windows 11 (64 bits), sans installation. Dézippez tout le dossier et lancez `GraveoCraft.exe`. L'exe n'est pas signé, Windows peut afficher un avertissement au premier lancement.
+La bêta **0.1.0** du 27/12/2026 est dans les [Releases](https://github.com/FeBeSoft/graveocraft/releases) : un zip pour Windows 11 (64 bits), sans installation. Dézippez tout le dossier et lancez `GraveoCraft.exe`. L'exe est signé (certificat Certum au nom d'Emmanuel FIRRE), mais Windows peut encore afficher un avertissement au premier lancement, le temps que le logiciel soit connu.
 
-*First beta, Windows 11 64-bit, no installer, unsigned. Interface in French and English.*
+*Beta for Windows 11 64-bit, no installer, signed. Windows may still show a warning on first launch. Interface in French and English.*
 
 ## Puces prises en charge / Supported chips
 
-Cette bêta ne programme que les **EEPROM I²C 24Cxx** avec le **TOP853**. La 24C65 a été lue, programmée et vérifiée sur une vraie puce ; les 56 autres références suivent la même méthode, mais n'ont pas encore été essayées. Les EPROM, Flash, microcontrôleurs et GAL de la liste sont marqués « À venir ».
+Avec le **TOP853**, 110 références sont prises en charge, dont 12 essayées sur de vraies puces :
 
-*This beta only handles 24Cxx I²C EEPROMs with the TOP853. The 24C65 has been tested on real hardware; the 56 other part numbers have not been tried yet. Everything else in the list is marked as coming later.*
+| Famille / Family | Essayées / Tested |
+| --- | --- |
+| EEPROM série / Serial EEPROM | 24C65, AT24C64, 24LC16, 24LC256, AT93C66 (512x8) |
+| Flash | SST39SF010A, SST39SF040 |
+| EEPROM parallèle / Parallel EEPROM | CAT28C64 |
+| Microcontrôleur / Microcontroller | AT89C2051 |
+| SRAM (test) | 62256, 628128, 628512 |
 
-La [liste complète par familles](https://graveocraft.fe-be.fr/#puces) est sur le site. Si vous essayez une autre 24Cxx, dites-nous si elle passe.
+Les autres suivent la même méthode mais n'ont pas encore été validées, et les EPROM 27C256 n'ont été essayées qu'en lecture. Les GAL et le reste de la liste sont marqués « À venir ».
+
+*110 part numbers are supported with the TOP853, 12 of them tested on real chips (table above). The others use the same method but have not been validated yet, and 27C256 EPROMs have only been tested for reading. GALs and the rest of the list are marked as coming later.*
+
+La [liste complète par familles](https://graveocraft.fe-be.fr/#puces) est sur le site. Si vous essayez une autre puce, le logiciel vous propose un rapport à nous envoyer.
 
 ## Compiler / Build
 
