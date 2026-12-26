@@ -33,8 +33,53 @@ pub fn find_ports() -> Vec<PortInfo> {
     v
 }
 
+/// Liaison avec le programmateur : le port COM, ou un TOP853 simulé pendant les essais.
+pub trait Link: Read + Write + Send {
+    /// Nombre d'octets déjà reçus.
+    fn available(&mut self) -> std::io::Result<usize>;
+    /// Lignes DTR et RTS.
+    fn control_lines(&mut self, _on: bool) {}
+}
+
+struct SerialLink(Box<dyn SerialPort>);
+impl Read for SerialLink {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+impl Write for SerialLink {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.write(buf)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+impl Link for SerialLink {
+    fn available(&mut self) -> std::io::Result<usize> {
+        Ok(self.0.bytes_to_read().map_err(std::io::Error::from)? as usize)
+    }
+    fn control_lines(&mut self, on: bool) {
+        let _ = self.0.write_data_terminal_ready(on);
+        let _ = self.0.write_request_to_send(on);
+    }
+}
+
+/// SRAM laissée sous 2,5 V entre deux opérations, pour garder son contenu.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Retention {
+    pub size: usize,
+    /// fin de la dernière écriture, si rien n'a été relu depuis
+    pub written: Option<Instant>,
+}
+
 pub struct Top853 {
-    port: Box<dyn SerialPort>,
+    port: Box<dyn Link>,
+    /// Aucune pause : essais avec un programmateur simulé.
+    instant: bool,
+    pub(crate) retention: Option<Retention>,
+    /// Refuse d'écrire ou d'effacer si une broche de la puce ne fait pas contact.
+    pub contact_check: bool,
     rx: Vec<u8>,
     log: LogFn,
     /// Mis à `true` depuis un autre fil pour interrompre une lecture/écriture.
@@ -58,17 +103,58 @@ impl Top853 {
         // délai long : pendant une programmation le TOP853 fait patienter le PC
         // (≈ 10 ms par octet écrit) ; les lectures, elles, ne bloquent jamais (voir `pull`).
         let port = serialport::new(name, 115_200).timeout(Duration::from_secs(timeout_s.max(1))).open()?;
-        let mut dev = Top853 { port, rx: Vec::new(), log, cancel: Arc::new(AtomicBool::new(false)), quiet: false, frames: true, chunk_pause_ms: 15 };
+        let mut dev = Self::with_link(Box::new(SerialLink(port)), log);
+        dev.instant = false;
         // comme Chrome (Web Serial) à l'ouverture : DTR et RTS actifs
         let dtr = std::env::var("GC_DTR").map(|v| v != "0").unwrap_or(true);
-        let _ = dev.port.write_data_terminal_ready(dtr);
-        let _ = dev.port.write_request_to_send(dtr);
+        dev.port.control_lines(dtr);
         if let Ok(v) = std::env::var("GC_PAUSE") { dev.chunk_pause_ms = v.parse().unwrap_or(15); }
         dev.log(LogKind::Info, format!("Port {name} ouvert"));
         if resync {
             dev.resync()?;
         }
         Ok(dev)
+    }
+
+    /// Programmateur simulé (essais) : pas de port COM, pas d'attente.
+    pub fn with_link(port: Box<dyn Link>, log: LogFn) -> Self {
+        Top853 {
+            port,
+            instant: true,
+            retention: None,
+            contact_check: true,
+            rx: Vec::new(),
+            log,
+            cancel: Arc::new(AtomicBool::new(false)),
+            quiet: false,
+            frames: true,
+            chunk_pause_ms: 15,
+        }
+    }
+
+    pub(crate) fn nap(&self, ms: u64) {
+        if !self.instant {
+            sleep(Duration::from_millis(ms));
+        }
+    }
+
+    /// Attente côté PC, par tranches de 100 ms : la jauge avance de `from` à `to`.
+    pub(crate) fn wait(&mut self, ms: u64, from: f32, to: f32, progress: &mut dyn FnMut(f32)) {
+        let n = ms.div_ceil(100).max(1);
+        for i in 1..=n {
+            self.nap(100);
+            progress(from + (to - from) * i as f32 / n as f32);
+        }
+    }
+
+    /// Coupe l'alimentation gardée sur une SRAM.
+    pub(crate) fn release(&mut self) -> Result<()> {
+        if self.retention.take().is_some() {
+            self.raw("0e150000", "SRAM : alimentation coupée")?;
+            self.raw("0e133200", "VCC = 5,0 V")?;
+            self.raw("1b", "")?;
+        }
+        Ok(())
     }
 
     pub fn log(&mut self, kind: LogKind, text: impl Into<String>) {
@@ -96,7 +182,7 @@ impl Top853 {
             self.port.write_all(chunk)?;
             self.port.flush()?;
             if many && self.chunk_pause_ms > 0 {
-                sleep(Duration::from_millis(self.chunk_pause_ms));
+                self.nap(self.chunk_pause_ms);
             }
         }
         Ok(())
@@ -117,7 +203,7 @@ impl Top853 {
             self.log(LogKind::Tx, d);
         }
         self.write_chunks(&data)?;
-        sleep(Duration::from_millis(20));
+        self.nap(20);
         Ok(())
     }
 
@@ -129,13 +215,13 @@ impl Top853 {
             self.log(LogKind::Tx, d);
         }
         self.write_chunks(&data)?;
-        sleep(Duration::from_millis(if data.len() > 4096 { 5 } else { self.chunk_pause_ms + 5 }));
+        self.nap(if data.len() > 4096 { 5 } else { self.chunk_pause_ms + 5 });
         Ok(())
     }
 
     /// Récupère sans attendre les octets déjà reçus par le pilote ; renvoie leur nombre.
     fn pull(&mut self) -> Result<usize> {
-        let avail = self.port.bytes_to_read()? as usize;
+        let avail = self.port.available()?;
         if avail == 0 {
             return Ok(0);
         }
@@ -213,7 +299,7 @@ impl Top853 {
         let tag = if pad > 0 { format!("{label} + {pad} lectures de remplissage") } else { label.to_string() };
         if alone {
             self.stream(&bytes[..bytes.len() - 1], label)?;
-            sleep(Duration::from_millis(15));
+            self.nap(15);
             self.stream(&vec![READ_BUFFER; 1 + pad], &tag)?;
         } else {
             let mut all = bytes.to_vec();
@@ -240,5 +326,11 @@ impl Top853 {
         let h = hex(&r[..16]);
         self.log(LogKind::Rx, format!("← {h} …"));
         Ok(r)
+    }
+}
+
+impl Drop for Top853 {
+    fn drop(&mut self) {
+        let _ = self.release();
     }
 }

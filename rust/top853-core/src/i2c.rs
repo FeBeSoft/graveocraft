@@ -111,6 +111,7 @@ fn decode(samples: &[u8]) -> [u8; 8] {
 }
 
 fn power_up(dev: &mut Top853) -> Result<()> {
+    dev.release()?;
     dev.raw("0e140000", "alimentations coupées")?;
     dev.raw("0e150000", "alimentations coupées")?;
     let low: Vec<u8> = (1..=40u8).flat_map(|i| [PIN_LOW, i]).collect();

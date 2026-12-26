@@ -13,9 +13,15 @@
 //!   seules dans leur transfert : on laisse une courte pause après chaque envoi.
 
 pub mod i2c;
+pub mod mcs51;
+pub mod microwire;
+pub mod parallel;
+mod session;
+#[cfg(test)]
+mod sim;
 mod transport;
 
-pub use transport::{find_ports, PortInfo, Top853};
+pub use transport::{find_ports, Link, PortInfo, Top853};
 
 use thiserror::Error;
 
@@ -75,7 +81,7 @@ pub(crate) const PIN_HIGH: u8 = 0x08;
 /// Longueur d'une commande d'après son premier octet.
 pub(crate) fn cmd_len(b: u8) -> usize {
     match b {
-        0x08 | 0x09 | 0x3e => 2,
+        0x08 | 0x09 | 0x0b | 0x11 | 0x12 | 0x26 | 0x29 | 0x2a | 0x3e => 2,
         0x0e => 4,
         0x0a | 0x57 => 3,
         _ => 1,

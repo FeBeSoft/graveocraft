@@ -13,7 +13,7 @@ use gc_plugin_api::{
 };
 use serde_json::{json, Value};
 use std::sync::OnceLock;
-use top853_core::{i2c, LogKind as CoreKind, Top853};
+use top853_core::{i2c, mcs51, microwire, parallel, LogKind as CoreKind, Top853};
 
 static DEVICES_CSV: &str = include_str!("devices.csv");
 static PHOTO: &[u8] = include_bytes!("photo.png");
@@ -27,13 +27,40 @@ fn find(key: &str) -> Result<&'static DeviceDef, String> {
     db().iter().find(|d| d.key == key).ok_or_else(|| format!("puce inconnue : {key}"))
 }
 
-/// Paramètres 24Cxx d'une puce (si elle relève du moteur I²C).
-fn i2c_chip(d: &DeviceDef) -> Result<i2c::Chip, String> {
-    if d.param("engine") != Some("i2c") {
-        return Err(format!("{} : algorithme pas encore pris en charge", d.name));
+/// Moteur qui sait piloter une puce, d'après `engine=` dans `devices.csv`.
+#[derive(Debug, Clone, Copy)]
+enum Engine {
+    I2c(i2c::Chip),
+    Parallel(parallel::Chip),
+    Mcs51(usize),
+    Microwire,
+}
+
+fn engine(d: &DeviceDef) -> Result<Engine, String> {
+    let parallel = |kind| Ok(Engine::Parallel(parallel::Chip { kind, size: d.size }));
+    match d.param("engine") {
+        Some("i2c") => {
+            let ab = d.param("ab").and_then(|v| v.parse().ok()).unwrap_or(2);
+            Ok(Engine::I2c(i2c::Chip { size: d.size, addr_bytes: ab }))
+        }
+        Some("eprom") => parallel(parallel::Kind::Eprom),
+        Some("flash") => parallel(parallel::Kind::Flash),
+        Some("eeprom") => parallel(parallel::Kind::Eeprom),
+        Some("sram") => parallel(parallel::Kind::Sram),
+        Some("mcs51") => Ok(Engine::Mcs51(d.size)),
+        Some("microwire") if d.size == microwire::SIZE => Ok(Engine::Microwire),
+        _ => Err(format!("{} : algorithme pas encore pris en charge", d.name)),
     }
-    let ab = d.param("ab").and_then(|v| v.parse().ok()).unwrap_or(2);
-    Ok(i2c::Chip { size: d.size, addr_bytes: ab })
+}
+
+/// Puce demandée, si l'opération est déclarée dans `devices.csv`.
+fn device_for(key: &str, op: &str) -> Result<(&'static DeviceDef, Engine), String> {
+    let d = find(key)?;
+    let e = engine(d)?;
+    if !d.can(op) {
+        return Err(format!("{} : opération « {op} » non disponible", d.name));
+    }
+    Ok((d, e))
 }
 
 fn num(v: &Value, k: &str, def: f64) -> f64 {
@@ -73,6 +100,7 @@ impl Top853Driver {
     fn apply(&mut self, v: &Value) {
         self.dev.chunk_pause_ms = num(v, "chunk_pause_ms", 15.0).clamp(0.0, 200.0) as u64;
         self.dev.frames = flag(v, "log_frames", true);
+        self.dev.contact_check = flag(v, "contact_check", true);
         i2c::set_slow(num(v, "i2c_slow", 3.0) as usize);
     }
 }
@@ -130,7 +158,7 @@ impl Driver for Top853Driver {
                     title: "Connexion".into(),
                     fields: vec![
                         field("port", "Port", "« auto » : détection par VID/PID 2472:0103 ; sinon le nom du port (COM5…).", "text", json!("auto")),
-                        number("timeout_s", "Délai d'attente", "Durée maximale d'un envoi vers le programmateur.", 10.0, "s", 1.0, 60.0),
+                        number("timeout_s", "Délai d'attente", "Durée maximale d'un envoi vers le programmateur.", 10.0, "s", 3.0, 60.0),
                         field("resync", "Resynchroniser à la connexion", "Écarte les réponses restées d'une session précédente.", "bool", json!(true)),
                     ],
                 },
@@ -139,6 +167,7 @@ impl Driver for Top853Driver {
                     fields: vec![
                         number("chunk_pause_ms", "Pause entre deux envois", "Rythme de la page web validée sur le matériel : 15 ms.", 15.0, "ms", 0.0, 200.0),
                         number("i2c_slow", "Ralentissement de l'horloge I²C", "La 24C65 a besoin de ×2 au minimum ; ×3 garde une marge.", 3.0, "×", 2.0, 8.0),
+                        field("contact_check", "Contrôler les contacts", "Refuse d'écrire ou d'effacer si une broche de la puce ne touche pas le support (puces parallèles et AT89C2051).", "bool", json!(true)),
                         field("log_frames", "Trames USB dans le journal", "Affiche les commandes envoyées et les réponses.", "bool", json!(true)),
                     ],
                 },
@@ -166,7 +195,7 @@ impl Driver for Top853Driver {
             };
             h.log(kind, &t);
         });
-        let timeout = num(settings, "timeout_s", 10.0).clamp(1.0, 60.0) as u64;
+        let timeout = num(settings, "timeout_s", 10.0).clamp(3.0, 60.0) as u64;
         let mut dev = Top853::open_with(port, log, timeout, flag(settings, "resync", true)).map_err(|e| e.to_string())?;
         dev.cancel = host.cancel.clone();
         let mut d = Top853Driver { dev, host, inited: false };
@@ -193,28 +222,50 @@ impl Driver for Top853Driver {
                 Ok(Vec::new())
             }
             Request::Read { device } => {
-                let chip = i2c_chip(find(&device)?)?;
+                let (_, e) = device_for(&device, "read")?;
                 self.ensure_init()?;
                 let h = self.host.clone();
-                i2c::read(&mut self.dev, chip, prog, move |o, b| h.data(o, b)).map_err(|e| e.to_string())
+                let block = move |o: usize, b: &[u8]| h.data(o, b);
+                let dev = &mut self.dev;
+                match e {
+                    Engine::I2c(c) => i2c::read(dev, c, prog, block),
+                    Engine::Parallel(c) => parallel::read(dev, c, prog, block),
+                    Engine::Mcs51(size) => mcs51::read(dev, size, prog, block),
+                    Engine::Microwire => microwire::read(dev, prog, block),
+                }
+                .map_err(|e| e.to_string())
             }
             Request::Write { device, addrs, params } => {
-                let chip = i2c_chip(find(&device)?)?;
-                if data.len() < chip.size {
-                    return Err(format!("tampon de {} octets, la puce en fait {}", data.len(), chip.size));
+                let (d, e) = device_for(&device, "write")?;
+                if data.len() < d.size {
+                    return Err(format!("tampon de {} octets, la puce en fait {}", data.len(), d.size));
                 }
-                let addrs: Vec<usize> = if addrs.is_empty() { (0..chip.size).collect() } else { addrs };
+                let mut addrs: Vec<usize> = if addrs.is_empty() { (0..d.size).collect() } else { addrs };
+                addrs.sort_unstable();
                 let wait = params.get("wait").and_then(|v| v.as_u64()).unwrap_or(10) as usize;
                 self.ensure_init()?;
-                i2c::write(&mut self.dev, chip, data, &addrs, wait, prog).map_err(|e| e.to_string())?;
+                let dev = &mut self.dev;
+                match e {
+                    Engine::I2c(c) => i2c::write(dev, c, data, &addrs, wait, prog),
+                    Engine::Parallel(c) => parallel::write(dev, c, data, &addrs, prog),
+                    Engine::Mcs51(size) => mcs51::write(dev, size, data, &addrs, prog),
+                    Engine::Microwire => microwire::write(dev, data, &addrs, prog),
+                }
+                .map_err(|e| e.to_string())?;
                 Ok(Vec::new())
             }
             Request::Erase { device } => {
-                let chip = i2c_chip(find(&device)?)?;
+                let (_, e) = device_for(&device, "erase")?;
                 self.ensure_init()?;
-                let ff = vec![0xffu8; chip.size];
-                let addrs: Vec<usize> = (0..chip.size).collect();
-                i2c::write(&mut self.dev, chip, &ff, &addrs, 10, prog).map_err(|e| e.to_string())?;
+                let dev = &mut self.dev;
+                match e {
+                    // une 24Cxx n'a pas de commande d'effacement : on y écrit FF
+                    Engine::I2c(c) => i2c::write(dev, c, &vec![0xff; c.size], &(0..c.size).collect::<Vec<_>>(), 10, prog),
+                    Engine::Parallel(c) => parallel::erase(dev, c, prog),
+                    Engine::Mcs51(size) => mcs51::erase(dev, size, prog),
+                    Engine::Microwire => microwire::erase(dev, prog),
+                }
+                .map_err(|e| e.to_string())?;
                 Ok(Vec::new())
             }
             Request::Detect { family } => {
@@ -252,10 +303,47 @@ mod tests {
         assert!(d.len() > 1000);
         let c = find("Generique_24C65_8KX8").unwrap();
         assert_eq!((c.pins, c.pin1, c.size), (8, 17, 8192));
-        let chip = i2c_chip(c).unwrap();
-        assert_eq!((chip.size, chip.addr_bytes), (8192, 2));
-        assert_eq!(i2c_chip(find("ATMEL_AT24C16").unwrap()).unwrap().addr_bytes, 1);
+        assert!(matches!(engine(c), Ok(Engine::I2c(i2c::Chip { size: 8192, addr_bytes: 2 }))));
+        assert!(matches!(engine(find("ATMEL_AT24C16").unwrap()), Ok(Engine::I2c(i2c::Chip { addr_bytes: 1, .. }))));
         assert!(!Top853Driver::settings().tabs.is_empty());
         assert!(PHOTO.starts_with(b"\x89PNG"));
+    }
+    /// Toute puce proposée à l'utilisateur a un moteur, une taille et un placement cohérents.
+    #[test]
+    fn usable_devices_have_an_engine() {
+        for d in db().iter().filter(|d| !d.ops.is_empty()) {
+            let e = engine(d).unwrap();
+            let place = match e {
+                Engine::I2c(_) => (8, 17),
+                Engine::Microwire => (8, 15),
+                Engine::Mcs51(size) => { assert_eq!(size, 2048); (20, 11) }
+                Engine::Parallel(c) => match c.kind {
+                    parallel::Kind::Eprom => { assert_eq!(c.size, 32768); (28, 7) }
+                    parallel::Kind::Eeprom => { assert_eq!(c.size, 8192); (28, 7) }
+                    parallel::Kind::Sram if c.size == 32768 => (28, 7),
+                    _ => (32, 5),
+                },
+            };
+            assert_eq!((d.pins, d.pin1), place, "{}", d.key);
+            assert!(d.can("read") && d.can("write") && d.status != "a_venir", "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn chips_captured_on_topwin_are_enabled() {
+        for (key, ops) in [
+            ("AMD_Am27C256_12_75V", "read|write|blank|verify"),
+            ("SST_SST39SF010", "read|write|erase|blank|verify"),
+            ("SST_SST39SF040", "read|write|erase|blank|verify"),
+            ("CATALYST_CAT28C64", "read|write|blank|verify"),
+            ("ATMEL_AT89C2051_2K", "read|write|erase|blank|verify"),
+            ("G_n_rique_93C66_512x8", "read|write|erase|blank|verify"),
+            ("STAND_62256_32Kx8", "read|write|verify"),
+            ("STAND_628128_128Kx8", "read|write|verify"),
+            ("STAND_628512_512Kx8", "read|write|verify"),
+        ] {
+            assert_eq!(find(key).unwrap().ops.join("|"), ops, "{key}");
+        }
+        assert!(device_for("AMD_Am27C256_12_75V", "erase").is_err(), "une EPROM ne s'efface qu'aux UV");
     }
 }
