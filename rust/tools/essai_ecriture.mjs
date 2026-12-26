@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const src = readFileSync(new URL('../app-tauri/ui/js/app.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const i = src.indexOf('async function runProgram('), code = src.slice(i, src.indexOf('\nconst cmdIdentify', i));
+const i = src.indexOf('async function runProgram('), code = src.slice(i, src.indexOf('\n/* =====', i));
 assert(i > 0);
 
 const N = 1024;

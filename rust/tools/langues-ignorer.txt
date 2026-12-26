@@ -1,0 +1,55 @@
+# Textes relevés par langues.mjs qui n'ont pas à être traduits, un par ligne.
+GravéoCraft
+Français
+use strict
+Enter
+Escape
+Home
+NOP …
+Facebook
+Patreon
+Date
+Port
+Documents
+Documentation
+UV, 27Cxx
+28Cxx, 29Cxx, 39SFxxx
+I²C 24Cxx, MicroWire 93Cxx
+Ctrl Maj S
+TOP853
+#wLog .chip
+#viewSeg button
+#bplSeg button
+#grpSeg button
+#mTabs [data-m]
+color-mix(in srgb, var(--blue) {0}%, transparent)
+var(--accbg, var(--line))
+https://www.alldatasheet.com/view.jsp?Searchword={0}
+mailto:{0}?subject={1}&body=
+erreur au lancement de GraveoCraft
+devices.csv invalide
+# Morceaux assemblés par le code : le texte complet est traduit par un modèle (voir essai_langues.mjs).
+Annulé
+rétablir
+Rien à {0}
+Rétabli
+s ont été modifiés
+a été modifié
+octet{0} dans le tampon.
+({0} au-delà de la fin de la puce, ignorés)
+- CRC32 incorrect : fichier abîmé ?
+, tronqué à {0}
+, complété par FF
+Fichier {0} chargé : {1} octets{2} - {3}
+(données du tampon incluses, pas de fichier source)
+{0}Valeur ou motif en hexadécimal (ex.
+du tampon
+Sélection remplie
+Tampon rempli
+Les modèles décodent les zones connues d'une ROM : vecteurs de démarrage, en-têtes de cartouche… {0}
+Reprogrammer {0} différent{1}
+GravéoCraft {0}
+Aucun pilote trouvé : place gc_driver_
+.dll dans drivers\
+\ à côté de GraveoCraft.exe.
+/* {0} octets à partir de 0x{1} */\nconst unsigned char data[{2}] = {\n{3}\n};

@@ -221,6 +221,22 @@
     <button class="ghost" id="jobCancel" style="display:none">Annuler</button><button class="ghost" id="jobClose" data-close>Fermer</button></div>
 </div>
 
+<!-- ===== fenêtre : rapport de programmation ===== -->
+<div class="wnd rep" id="wRep" data-help="rapport">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Rapport de programmation</b><span class="sub" id="repChip" data-notr></span><span class="grow"></span>
+    <button class="wbtn x" data-close title="Fermer"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="repb">
+    <p>Cette puce n'a pas encore été testée avec GravéoCraft. Ton rapport, même après un échec, aide à la valider pour tout le monde.</p>
+    <div class="form"><label for="repMark">Marquage lu sur la puce</label><input id="repMark" type="text" maxlength="80">
+      <label for="repNote">Remarque</label><input id="repNote" type="text" maxlength="400"></div>
+    <pre class="txtbox mono" id="repText" data-notr></pre>
+    <small>Voici tout ce que contient le rapport : ni les données de la puce, ni tes dossiers. Rien ne part tout seul, c'est toi qui envoies l'e-mail.</small>
+    <div class="repok" id="repDone" style="display:none">Joins le fichier enregistré à l'e-mail, puis envoie-le. Si aucune messagerie ne s'ouvre, écris à <b data-notr>graveocraft@fe-be.fr</b>.</div>
+  </div>
+  <div class="jobf"><button class="ghost" id="repCopy">Copier</button><button class="ghost" id="repSave">Enregistrer…</button><span class="grow"></span>
+    <button class="ghost" data-close>Fermer</button><button class="prim" id="repMail">Préparer l'e-mail</button></div>
+</div>
+
 <!-- ===== fenêtre : comparaison ===== -->
 <div class="wnd" id="wCmp" style="width:1180px; height:620px">
   <div class="wt"><img alt="" src="img/icon-64.png"><b>Comparaison</b><span class="sub" id="cmpSub"></span><span class="grow"></span>
@@ -341,6 +357,7 @@
 <script src="js/commun.js"></script>
 <script src="js/about.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/rapport.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

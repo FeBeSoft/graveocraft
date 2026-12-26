@@ -653,3 +653,11 @@ a.lnk:hover, .lnk:hover { text-decoration:underline; }
   .views .v { padding-bottom:2px; } .flegend { margin-top:4px; gap:2px 10px; font-size:11px; }
   .journal .jlines .jl:nth-last-child(n+3) { display:none; }
 }
+/* rapport de programmation */
+.wnd.rep { width:min(680px, 94vw); min-width:0; min-height:0; resize:none; }
+.repb { display:flex; flex-direction:column; gap:12px; padding:16px 18px; min-height:0; overflow:auto; max-height:calc(100vh - 140px); }
+.repb p { margin:0; color:var(--ink2); line-height:1.5; }
+.repb .form { grid-template-columns:170px 1fr; max-width:none; padding:0; }
+.repb .txtbox { margin:0; font-size:12px; line-height:1.5; max-height:300px; user-select:text; flex:none; }
+.repb small { color:var(--muted); line-height:1.5; }
+.repok { padding:10px 12px; border-radius:8px; border:1px solid var(--accline); background:var(--accbg); color:var(--ink); line-height:1.5; }

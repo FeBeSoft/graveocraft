@@ -5,14 +5,17 @@
      "patterns" : texte avec des parties variables {0}, {1}… → traduction (les {n} sont recopiés) ;
      "help"     : pages de l'aide F1 (identifiant → [titre, html]) ;
      "about"    : textes de la page À propos (bio, thanks, rights).
-   Un texte absent du fichier reste en français : on peut traduire petit à petit.
-   ui/lang/index.json donne la liste des langues proposées dans les options. */
+   L'anglais est dans l'application. Une autre langue s'ajoute sans recompiler : un fichier
+   <code>.json au même format, avec en plus "name" (son nom dans la liste), dans langues\ à côté
+   de l'exécutable ou dans %APPDATA%\GraveoCraft\langues. Un texte qui lui manque s'affiche en
+   anglais, puis en français : on peut traduire petit à petit.
+   ui/lang/index.json liste les langues fournies ; `node tools/langues.mjs` relève les textes sans traduction. */
 (function () {
   const I = window.GC_I18N = { langs: [['fr', 'Français']], code: 'fr', help: null, t: s => s, apply: () => {} };
   let code = 'fr';
   try { code = localStorage.getItem('gc-lang') || 'fr'; } catch (e) { /* stockage indisponible : français */ }
   I.code = code; document.documentElement.lang = code;
-  const SKIP = '#hex, #cmpL, #cmpR, #diffs, .ascii, .mono, kbd, [data-notr]';
+  const SKIP = '#hex, #cmpL, #cmpR, #diffs, .ascii, .mono, [data-notr]';
   const ATTRS = ['title', 'placeholder', 'aria-label'];
   let dict = null, pats = [];
 
@@ -34,13 +37,18 @@
   I.apply = root => { if (dict) node(root || document.body); };
 
   const load = f => fetch(f).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-  load('lang/index.json').then(l => { I.langs.length = 0; for (const x of l.langs || []) I.langs.push([x.code, x.name]); }).catch(() => {});
-  if (code === 'fr') return;
-  load(`lang/${code}.json`).then(j => {
-    dict = j.strings || {};
-    pats = Object.entries(j.patterns || {}).map(([k, v]) => [new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{(\d+)\\?\}/g, '(.+?)') + '$', 's'), v]);
-    I.help = j.help || null;
-    if (j.about && window.GC_ABOUT) Object.assign(window.GC_ABOUT, j.about);
+  const added = Promise.resolve().then(() => window.__TAURI__.core.invoke('languages')).then(x => x || {}).catch(() => ({}));   // langues ajoutées par l'utilisateur
+  I.ready = Promise.all([load('lang/index.json').catch(() => ({})), added]).then(([l, plus]) => {
+    I.langs.length = 0; for (const x of l.langs || [{ code: 'fr', name: 'Français' }]) I.langs.push([x.code, x.name]);
+    for (const [c, j] of Object.entries(plus)) if (!I.langs.some(x => x[0] === c)) I.langs.push([c, j.name || c]);
+    return code === 'fr' ? null : load('lang/en.json').then(en => [plus[code] || {}, en]);
+  }).then(files => {
+    if (!files) return;
+    const all = k => Object.assign({}, files[1][k], files[0][k]);   // la langue choisie, complétée par l'anglais
+    dict = all('strings');
+    pats = files.flatMap(j => Object.entries(j.patterns || {})).map(([k, v]) => [new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d+\}/g, '(.+?)') + '$', 's'), v]);
+    I.help = all('help');
+    if (window.GC_ABOUT) Object.assign(window.GC_ABOUT, all('about'));
     document.title = tr(document.title);
     node(document.body);
     new MutationObserver(ms => { for (const m of ms) {

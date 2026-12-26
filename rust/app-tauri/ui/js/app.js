@@ -19,6 +19,7 @@ const normName = c => (c?.name || '').toUpperCase().replace(/\s+/g, '');
 const STATUS = { validee: ['s0', '● Validée'], famille: ['s1', '◐ Même famille'], a_venir: ['s2', '○ À venir'] };
 const stOf = c => STATUS[c?.status] || STATUS.a_venir;
 /** Version en clair : « v0.1.0 », et « v0.1.0 bêta 20261226 » pour l'appli. */
+const tr = s => window.GC_I18N.t(s);   // texte dans la langue choisie, pour ce qui sort de la page (fichiers, boîtes de Windows, presse-papiers)
 const V = v => 'v' + (v || '0.0.0');
 const appVer = () => window.GC_I18N.t(V(S.boot.version) + (S.boot.stage ? ' ' + S.boot.stage : ''));
 const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
@@ -26,7 +27,7 @@ const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String
 /* ===================== état ===================== */
 const DEFAULTS = {
   theme: 'dark', driver: null,
-  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, confirm: true, ascii: true, pinColors: true, zifNums: true, logMax: 5000, autoConnect: true, updateAuto: false, updateSrc: '', dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
+  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, report: true, confirm: true, ascii: true, pinColors: true, zifNums: true, logMax: 5000, autoConnect: true, updateAuto: false, updateSrc: '', dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
     serial: { addr: 0, len: 2, fmt: 'le', start: 1, step: 1, next: 1, detect: false } },
   drivers: {}, favorites: {}, recents: {}, lastChip: {},
 };
@@ -74,7 +75,7 @@ function renderLog() {
   if (atEnd) jt.scrollTop = jt.scrollHeight;
   $('logSub').textContent = `${S.log.length} lignes · ${S.conn ? S.conn.name + ' sur ' + S.conn.port : 'non connecté'}`;
 }
-const logText = () => S.log.map(([t, k, m]) => `${t}  ${k.toUpperCase().padEnd(4)}  ${m}`).join('\r\n') + '\r\n';
+const logText = () => S.log.map(([t, k, m]) => `${t}  ${k.toUpperCase().padEnd(4)}  ${tr(m)}`).join('\r\n') + '\r\n';
 document.querySelectorAll('#wLog .chip').forEach(c => c.onclick = () => { c.classList.toggle('on'); c.classList.contains('on') ? shown.add(c.dataset.k) : shown.delete(c.dataset.k); renderLog(); });
 $('logQ').oninput = renderLog;
 $('logCopy').onclick = async () => { await navigator.clipboard.writeText(logText()).catch(() => {}); log('info', `Journal copié (${S.log.length} lignes)`); };
@@ -582,8 +583,11 @@ const confirmOp = async (title, message, ok = 'Continuer') => !A().confirm || (a
 /* ===================== fichiers ===================== */
 const IMG_EXT = 'gci';   // image GravéoCraft (.gcimg accepté à l'ouverture, ancien nom)
 const isImg = n => /\.(gci|gcimg)$/i.test(n);
+const OPEN_FILTERS = [['Images mémoire et projets', ['gci', 'gcp', 'bin', 'hex', 'ihx', 'rom', 'eep', 'gcimg']], ['Image GravéoCraft (.gci)', ['gci', 'gcimg']], ['Projet GravéoCraft (.gcp)', ['gcp']], ['Configuration (.json)', ['json']], ['Tous les fichiers', ['*']]];
+const openFile = title => invoke('open_file', { title: tr(title), filters: OPEN_FILTERS.map(([l, e]) => [tr(l), e]) });
+const SAVE_LABELS = { log: 'Journal', hex: 'Intel HEX', gci: 'Image GravéoCraft', gcp: 'Projet GravéoCraft', txt: 'Texte', json: 'Configuration' };
 async function cmdOpen() {
-  const f = await invoke('open_file', { title: 'Ouvrir un fichier, une image ou un projet' }).catch(e => log('err', e)); if (!f) return;
+  const f = await openFile('Ouvrir un fichier, une image ou un projet').catch(e => log('err', e)); if (!f) return;
   const bytes = Uint8Array.from(f.bytes);
   if (/\.gcp$/i.test(f.name)) return openProject(f.path, bytes);
   await loadIntoBuffer(f.name, f.path, bytes);
@@ -694,7 +698,7 @@ function renderTitle() {
 
 async function cmdCompareFile() {
   if (!S.size) return;
-  const f = await invoke('open_file', { title: 'Comparer le tampon avec un fichier' }).catch(e => log('err', e)); if (!f) return;
+  const f = await openFile('Comparer le tampon avec un fichier').catch(e => log('err', e)); if (!f) return;
   let data; if (isImg(f.name)) { const img = GCFile.parseImage(new TextDecoder().decode(Uint8Array.from(f.bytes))); data = new Uint8Array(S.size).fill(0xff); data.set(img.data.slice(0, S.size)); }
   else data = GCFile.loadImage(f.name, Uint8Array.from(f.bytes), S.size).data;
   S.cmp = { kind: 'file', a: S.buf, b: data, labelA: S.bufName || 'tampon', labelB: f.name, diffs: diffList(S.buf, data) };
@@ -849,7 +853,7 @@ $('cmpFix').onclick = () => { closeWnd('wCmp'); runProgram({ addrs: S.cmp.diffs.
 const job = { t0: 0, timer: null, steps: [], kind: 'idle', label: '', g: 0, end: null };
 /** Fenêtre de progression et rappel dans la barre du bas. */
 function jobSet(kind, state, meta = '', f = null) {
-  job.kind = kind;
+  job.kind = kind; job.state = state; job.meta = meta;
   const run = kind === 'run', dot = 'dot' + (kind === 'ok' ? ' on' : kind === 'bad' ? ' bad' : '');
   $('wJob').classList.remove('idle', 'run', 'ok', 'bad'); $('wJob').classList.add(kind);
   $('jobDot').className = $('sbJobDot').className = dot;
@@ -905,7 +909,7 @@ listen('gc-save', e => sav.on && saveShow('run', 'Enregistrement…', e.payload.
 async function saveOut(cmd, args) {
   clearInterval(sav.timer); closeWnd('wSave'); $('savClose').textContent = 'Fermer'; sav.on = true;
   try {
-    const r = await invoke(cmd, args), path = cmd === 'save_file' ? r : args.path;
+    const r = await invoke(cmd, cmd === 'save_file' ? { ...args, label: tr(SAVE_LABELS[args.kind] || 'Binaire') } : args), path = cmd === 'save_file' ? r : args.path;
     sav.on = false; if (!path) return null;
     saveShow('ok', 'Fichier enregistré', `${path} · ${args.bytes.length.toLocaleString('fr-FR')} octets`, 1);
     sav.left = SAVE_CLOSE; saveCount(); sav.timer = setInterval(saveCount, 1000);
@@ -1030,6 +1034,38 @@ async function runProgram({ addrs = null, verify = A().verify, label = 'Programm
   });
   return ok && (same || !verify || !S.cmp?.diffs.length);
 }
+
+/* ===================== rapport de programmation d'une puce non testée ===================== */
+const rep = { d: null, vus: new Set() };
+/** Programme la puce puis, si elle n'est pas encore validée, propose le rapport (une fois par puce et par résultat). */
+async function programReport(opts = {}) {
+  if (S.busy || !S.chip) return false;
+  const last = S.log.at(-1), chip = S.chip; job.state = '';
+  const ok = await runProgram(opts);
+  if (!job.state || job.state === 'Rien à écrire') return ok;   // refusé à la confirmation, ou aucune écriture
+  const cle = chip.key + (ok ? '+' : '-');
+  if (GCRapport.proposer({ option: A().report, status: chip.status, annule: job.state === 'Opération annulée', deja: rep.vus.has(cle) })) {
+    rep.vus.add(cle);
+    openReport({ chip, op: opts.label || 'Programmation', ok, detail: job.meta, log: S.log.slice(S.log.indexOf(last) + 1) });
+  }
+  return ok;
+}
+function openReport(d) {
+  rep.d = { ...d, app: appVer(), driver: `${S.drv.name} ${V(S.drv.version)}`, firmware: S.ident?.version || '', os: navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] || '', date: new Date().toLocaleString('fr-FR') };
+  $('repChip').textContent = d.chip.name; $('repMark').value = $('repNote').value = '';
+  $('repDone').style.display = 'none'; renderReport(); openWnd('wRep'); $('repMark').focus();
+}
+const repArgs = () => [{ ...rep.d, marquage: $('repMark').value, remarque: $('repNote').value }, tr, window.GC_I18N.code === 'fr' ? ' : ' : ': '];
+const renderReport = () => { $('repText').textContent = GCRapport.texte(...repArgs()); };
+$('repMark').oninput = $('repNote').oninput = renderReport;
+const repSave = () => saveOut('save_file', { name: GCRapport.nom(rep.d), bytes: Array.from(new TextEncoder().encode('\ufeff' + GCRapport.texte(...repArgs()))), kind: 'txt' }).catch(e => log('err', e));
+$('repSave').onclick = async () => { const p = await repSave(); if (p) log('ok', 'Rapport enregistré : ' + p); };
+$('repCopy').onclick = async () => { await navigator.clipboard.writeText(GCRapport.texte(...repArgs())).catch(() => {}); log('info', 'Rapport copié'); };
+$('repMail').onclick = async () => {
+  const p = await repSave(); if (!p) return;
+  log('ok', 'Rapport enregistré : ' + p); $('repDone').style.display = '';
+  invoke('open_path', { target: GCRapport.mail(AB.contact, ...repArgs()) }).catch(e => log('err', e));
+};
 const cmdIdentify = () => run('Identification', [['now', 'Recherche I²C']], async () => {
   jobProgress('Identification');
   const r = JSON.parse(new TextDecoder().decode(Uint8Array.from(await call({ op: 'detect', family: 'i2c' }))));
@@ -1045,7 +1081,7 @@ const CMDS = {
   goto: () => { $('gotoAddr').focus(); $('gotoAddr').select(); },
   identify: cmdIdentify, read: cmdRead, blank: cmdBlank, verify: cmdVerify,
   erase: () => runProgram({ erase: true, label: 'Effacement' }),
-  program: () => runProgram(), auto: () => runProgram({ verify: true, label: 'Auto' }), serial: () => openSerial(),
+  program: () => programReport(), auto: () => programReport({ verify: true, label: 'Auto' }), serial: () => openSerial(),
 };
 document.querySelector('.toolbar').addEventListener('click', e => {
   if (e.target.closest('#saveMore')) { $('saveMenu').classList.toggle('open'); e.stopPropagation(); return; }
@@ -1248,13 +1284,14 @@ document.querySelectorAll('.wnd').forEach(w => {
 const tog = (k, l, d) => ({ t: 'bool', k, l, d }), num = (k, l, d, u, min, max) => ({ t: 'number', k, l, d, u, min, max });
 const OPT = {
   general: { g: 'Application', n: 'Général', i: 'i-gear', d: "Comportement général de l'application.", tabs: {
-    'Interface': [{ t: 'theme', l: 'Thème', d: "Aussi accessible par le bouton soleil, à droite de la barre d'icônes." }, tog('autoConnect', 'Se connecter au programmateur au démarrage', 'Si un programmateur est branché.'), { t: 'sel', k: 'lang', l: 'Langue', d: 'Fichiers de traduction dans ui\\lang\\. Prise en compte au prochain démarrage.', choices: LANGS }],
+    'Interface': [{ t: 'theme', l: 'Thème', d: "Aussi accessible par le bouton soleil, à droite de la barre d'icônes." }, tog('autoConnect', 'Se connecter au programmateur au démarrage', 'Si un programmateur est branché.'), { t: 'sel', k: 'lang', l: 'Langue', d: "Prise en compte tout de suite. On peut ajouter une langue : un fichier .json dans le dossier langues, à côté de l'application.", choices: LANGS }],
     'Mises à jour': [{ t: 'text', k: 'updateSrc', l: 'Fichier version.json', d: 'Adresse web ou chemin local (dossier partagé, clé USB). Vide : pas de vérification, les mises à jour se font à la main.' }, tog('updateAuto', 'Vérifier au démarrage', 'Seulement si un fichier version.json est indiqué.')],
   } },
   ops: { g: 'Application', n: 'Opérations', i: 'i-write', d: 'Lecture, écriture et vérification.', tabs: {
     'Écriture': [tog('verify', 'Vérifier après écriture', 'Relit la puce et compare avec le tampon.'), tog('onlyDiff', "N'écrire que les octets modifiés", "Quand la puce a déjà été lue : elle est relue juste avant l'écriture, puis seules les différences sont écrites."), num('wait', "Temps d'écriture par octet", 'Valeur de TopWin6 : 10 ms.', 'ms', 1, 50)],
     'Vérification': [tog('autoCompare', 'Ouvrir la comparaison automatiquement', "Dès qu'une divergence est trouvée.")],
     'Progression': [tog('jobClose', 'Fermer la fenêtre de progression après une réussite', 'Le résultat reste affiché dans la barre du bas.')],
+    'Rapport': [tog('report', 'Proposer un rapport après une puce non testée', "Le rapport s'affiche avant tout envoi, et c'est toi qui l'envoies. Il aide à valider la puce dans la liste.")],
     'Sécurité': [tog('confirm', "Confirmer avant d'effacer ou de programmer", '')],
   } },
   view: { g: 'Application', n: 'Affichage', i: 'i-panel', d: 'Tampon hexadécimal et ZIF.', tabs: {
@@ -1398,10 +1435,10 @@ const optTarget = () => { const d = $('obody').dataset.drv; return d ? (S.settin
 $('obody').onclick = async e => {
   if (e.target.closest('#copyAbout')) { navigator.clipboard.writeText(aboutText()).catch(() => {}); log('info', 'Informations de version copiées'); return; }
   if (e.target.closest('#updCheck')) { $('updBox').innerHTML = 'Vérification…'; await checkUpdate(true); $('updBox').innerHTML = updateHtml(S.update); return; }
-  if (e.target.closest('#copyLog50')) { navigator.clipboard.writeText(S.log.slice(-50).map(([t, k, m]) => `${t} ${k.toUpperCase()} ${m}`).join('\r\n')).catch(() => {}); log('info', 'Journal copié'); return; }
+  if (e.target.closest('#copyLog50')) { navigator.clipboard.writeText(S.log.slice(-50).map(([t, k, m]) => `${t} ${k.toUpperCase()} ${tr(m)}`).join('\r\n')).catch(() => {}); log('info', 'Journal copié'); return; }
   if (e.target.closest('#cfgExport')) { const p = await saveOut('save_file', { name: 'graveocraft-configuration.json', bytes: Array.from(new TextEncoder().encode(JSON.stringify(S.settings, null, 2))), kind: 'json' }).catch(er => log('err', er)); if (p) log('ok', 'Configuration exportée : ' + p); return; }
   if (e.target.closest('#cfgImport')) {
-    const f = await invoke('open_file', { title: 'Importer une configuration GravéoCraft' }).catch(er => log('err', er)); if (!f) return;
+    const f = await openFile('Importer une configuration GravéoCraft').catch(er => log('err', er)); if (!f) return;
     try { const cfg = JSON.parse(new TextDecoder().decode(Uint8Array.from(f.bytes))); S.settings = merge(structuredClone(DEFAULTS), cfg); await invoke('save_settings', { settings: S.settings }); location.reload(); }
     catch (er) { log('err', 'Configuration illisible : ' + er); } return;
   }
@@ -1491,7 +1528,7 @@ $('cfgProg').onclick = () => { sheetOpen(false); openOpt('drv:' + S.drv.id); };
 
 /* ===================== aide (F1) ===================== */
 const HELP = {
-  demarrage: ['Premiers pas', `<p>1. Branche le programmateur : GravéoCraft s'y connecte au démarrage (pastille en haut à droite).<br>2. Choisis la puce dans la <b>bibliothèque</b> à gauche (ou ${kb('Ctrl K')}).<br>3. Place-la dans le <b>ZIF</b> comme indiqué à droite, encoche vers le levier, puis ferme le levier.<br>4. <b>Lire</b> copie la puce dans le tampon ; <b>Programmer</b> écrit le tampon dans la puce.</p><p>Appuie sur ${kb('F1')} au-dessus d'une zone pour avoir l'aide de cette zone.</p>`],
+  demarrage: ['Premiers pas', `<p>1. Branche le programmateur : GravéoCraft s'y connecte au démarrage (pastille à droite de la barre d'icônes).<br>2. Choisis la puce dans la <b>bibliothèque</b> à gauche (ou ${kb('Ctrl K')}).<br>3. Place-la dans le <b>ZIF</b> comme indiqué à droite, encoche vers le levier, puis ferme le levier.<br>4. <b>Lire</b> copie la puce dans le tampon ; <b>Programmer</b> écrit le tampon dans la puce.</p><p>Appuie sur ${kb('F1')} au-dessus d'une zone pour avoir l'aide de cette zone.</p>`],
   barre: ['Barre d\'outils', `<table>
     <tr><td>Ouvrir ${kb('Ctrl O')}</td><td>Charge un fichier .bin ou .hex (Intel) dans le tampon, à la taille de la puce.</td></tr>
     <tr><td>Enregistrer ${kb('Ctrl S')}</td><td>Réécrit le fichier ouvert. La petite flèche à droite : enregistrer sous (.bin, .hex), image GravéoCraft (.gci : puce, programmateur, signets et données dans un seul fichier), projet (.gcp).</td></tr>
@@ -1522,7 +1559,8 @@ const HELP = {
   signets: ['Signets, recherche, structure', `<p>Bouton <b>Signets</b> de la barre du tampon. Trois onglets :</p><p><b>Signets</b> : des repères nommés sur une adresse ou une plage (${kb('Ctrl B')}), soulignés en couleur dans le tampon. Ils sont gardés dans les projets et les images .gci.</p><p><b>Recherche</b> : la liste des occurrences, avec les octets autour.</p><p><b>Structure</b> : un modèle décode les zones connues d'une ROM (vecteurs Z80, 8051, 6502, 68000, en-tête MSX, ROM d'extension PC…) et vérifie les valeurs attendues. Les modèles sont dans library\\templates.json : on peut en ajouter.</p>`],
   inspecteur: ['Inspecteur', `<p>Bouton à droite des flèches annuler / rétablir, ou ${kb('Ctrl I')}. La fenêtre montre les octets à partir du curseur lus de plusieurs façons : sur 8 bits (non signé, signé, binaire, caractère), puis sur 16 et 32 bits, octet faible d'abord (Z80, 8051, x86, AVR) ou octet fort d'abord (68000), en entier ou en flottant.</p><p>Exemple : <span class="mono">00 C0</span> se lit <span class="mono">C000</span> octet faible d'abord, une adresse de saut Z80.</p><p>Taper une valeur puis ${kb('Entrée')} écrit les octets correspondants ; ${kb('Ctrl Z')} annule.</p>`],
   serie: ['Programmation en série', `<p>Bouton <b>Série</b> de la barre d'outils. Pour programmer plusieurs puces identiques, chacune avec son numéro de série : adresse dans le tampon, format (binaire octet faible ou fort d'abord, BCD, texte décimal ou hexadécimal), taille, premier numéro et pas.</p><p>Pour chaque puce : GravéoCraft place le numéro dans le tampon, écrit toute la puce, vérifie, puis passe au numéro suivant et attend la puce suivante (${kb('Entrée')}). Pour les EEPROM I²C, il peut détecter tout seul qu'une puce a été retirée puis remise.</p><p>En cas d'échec : refaire le même numéro, le passer, ou arrêter. Le prochain numéro est gardé dans les réglages et dans le projet, pour reprendre plus tard. La zone du numéro reprend son contenu d'origine à la fin.</p>`],
-  projets: ['Projets', `<p>Un projet (.gcp) garde ensemble la puce, le fichier source (son chemin, pas une copie), les options du tampon et des opérations, les réglages du programmateur, les signets et le modèle de structure.</p><p>À l'ouverture, GravéoCraft choisit la puce, recharge le fichier (même s'il a été recompilé entre-temps) et remet les options. Si le tampon n'a pas de fichier (lecture d'une puce), ses données sont gardées dans le projet.</p><p>Menu de la flèche sous Enregistrer : Enregistrer le projet, Enregistrer le projet sous, Fermer le projet.</p>`],
+  rapport: ['Rapport de programmation', `<p>Après la programmation d'une puce marquée « Même famille », GravéoCraft propose un rapport : puce, résultat, versions et dernières lignes du journal. Tu peux y ajouter le marquage lu sur la puce et une remarque.</p><p>Il ne contient ni les données de la puce, ni tes dossiers. <b>Préparer l'e-mail</b> enregistre le fichier puis ouvre ta messagerie : joins le fichier et envoie-le. Rien ne part tout seul.</p><p>Pour ne plus le proposer : Options › Opérations › Rapport.</p>`],
+  projets: ['Projets', `<p>Un projet (.gcp) garde ensemble la puce, le fichier source (son chemin, pas une copie), les options du tampon et des opérations, les réglages du programmateur, les signets et le modèle de structure.</p><p>À l'ouverture, GravéoCraft choisit la puce, recharge le fichier (même s'il a été recompilé entre-temps) et remet les options. Si le tampon n'a pas de fichier (lecture d'une puce), ses données sont gardées dans le projet.</p><p>Menu de la flèche à droite d'Enregistrer : Enregistrer le projet, Enregistrer le projet sous, Fermer le projet.</p>`],
   comparaison: ['Comparaison', `<p>Source à gauche, puce (ou fichier) à droite, différences en rouge, liste des adresses à droite. Précédente / Suivante parcourent les divergences.</p><p>« Reprogrammer les octets différents » réécrit seulement ces octets puis vérifie.</p>`],
   journal: ['Journal', `<p>Les dernières lignes sont en bas de l'écran ; un clic ouvre le journal complet : recherche, filtres par type (trames USB comprises), copier, enregistrer, effacer.</p>`],
   programmateur: ['Programmateur', `<p>Un clic sur le nom du programmateur (à gauche ou en haut) ouvre sa fiche : connexion, firmware, fabricant, fournisseur. « Configurer » ouvre ses réglages, décrits par sa DLL.</p><p>Chaque programmateur est une DLL dans drivers\\&lt;modèle&gt;\\ : en ajouter un ne demande pas de modifier GravéoCraft.</p>`],

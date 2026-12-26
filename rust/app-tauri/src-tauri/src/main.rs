@@ -324,34 +324,27 @@ struct OpenedFile {
     bytes: Vec<u8>,
 }
 
-/// Choisit et lit un fichier (.bin, .hex…).
+/// Choisit et lit un fichier (.bin, .hex…). Titre et filtres viennent de l'interface, déjà traduits.
 #[tauri::command]
-async fn open_file(state: State<'_, AppState>, title: Option<String>) -> Result<Option<OpenedFile>, String> {
-    let dlg = rfd::FileDialog::new()
-        .set_title(title.unwrap_or_else(|| "Ouvrir un fichier".into()))
-        .set_directory(&state.paths.documents)
-        .add_filter("Images mémoire et projets", &["gci", "gcp", "bin", "hex", "ihx", "rom", "eep", "gcimg"])
-        .add_filter("Image GravéoCraft (.gci)", &["gci", "gcimg"])
-        .add_filter("Projet GravéoCraft (.gcp)", &["gcp"])
-        .add_filter("Configuration", &["json"])
-        .add_filter("Tous les fichiers", &["*"]);
+async fn open_file(state: State<'_, AppState>, title: String, filters: Vec<(String, Vec<String>)>) -> Result<Option<OpenedFile>, String> {
+    let dlg = filters.iter().fold(rfd::FileDialog::new().set_title(title).set_directory(&state.paths.documents), |d, (l, e)| d.add_filter(l, e));
     let Some(path) = dlg.pick_file() else { return Ok(None) };
     let bytes = std::fs::read(&path).map_err(|e| format!("{} : {e}", path.display()))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     Ok(Some(OpenedFile { name, path: path.display().to_string(), bytes }))
 }
 
-/// Choisit l'emplacement et écrit `bytes` ; renvoie le chemin choisi.
+/// Choisit l'emplacement et écrit `bytes` ; renvoie le chemin choisi. `label` : type de fichier, déjà traduit.
 #[tauri::command]
-async fn save_file(app: AppHandle, state: State<'_, AppState>, name: String, bytes: Vec<u8>, kind: Option<String>) -> Result<Option<String>, String> {
-    let (dir, label, ext): (&Path, &str, &[&str]) = match kind.as_deref() {
-        Some("log") => (&state.paths.logs, "Journal", &["txt", "log"]),
-        Some("hex") => (&state.paths.documents, "Intel HEX", &["hex"]),
-        Some("gci") | Some("gcimg") => (&state.paths.documents, "Image GravéoCraft", &["gci"]),
-        Some("gcp") => (&state.paths.documents, "Projet GravéoCraft", &["gcp"]),
-        Some("txt") => (&state.paths.documents, "Texte", &["txt", "c", "h"]),
-        Some("json") => (&state.paths.user, "Configuration", &["json"]),
-        _ => (&state.paths.documents, "Binaire", &["bin"]),
+async fn save_file(app: AppHandle, state: State<'_, AppState>, name: String, bytes: Vec<u8>, kind: Option<String>, label: String) -> Result<Option<String>, String> {
+    let (dir, ext): (&Path, &[&str]) = match kind.as_deref() {
+        Some("log") => (&state.paths.logs, &["txt", "log"]),
+        Some("hex") => (&state.paths.documents, &["hex"]),
+        Some("gci") | Some("gcimg") => (&state.paths.documents, &["gci"]),
+        Some("gcp") => (&state.paths.documents, &["gcp"]),
+        Some("txt") => (&state.paths.documents, &["txt", "c", "h"]),
+        Some("json") => (&state.paths.user, &["json"]),
+        _ => (&state.paths.documents, &["bin"]),
     };
     let _ = std::fs::create_dir_all(dir);
     let Some(path) = rfd::FileDialog::new().set_directory(dir).set_file_name(&name).add_filter(label, ext).save_file() else {
@@ -365,8 +358,13 @@ async fn save_file(app: AppHandle, state: State<'_, AppState>, name: String, byt
 /// Ouvre un dossier, un fichier ou une adresse web avec le programme par défaut.
 #[tauri::command]
 fn open_path(target: String) -> Result<(), String> {
+    // l'explorateur coupe les adresses mailto: longues ou avec objet : le gestionnaire d'adresses de Windows les prend entières
     #[cfg(windows)]
-    let r = std::process::Command::new("explorer").arg(&target).spawn();
+    let r = if target.starts_with("mailto:") {
+        std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(&target).spawn()
+    } else {
+        std::process::Command::new("explorer").arg(&target).spawn()
+    };
     #[cfg(not(windows))]
     let r = std::process::Command::new("xdg-open").arg(&target).spawn();
     r.map(|_| ()).map_err(|e| e.to_string())
@@ -385,6 +383,37 @@ fn find_datasheet(state: State<AppState>, names: Vec<String>) -> Option<String> 
         }
     }
     None
+}
+
+/// Dossiers des langues ajoutées sans recompiler : celui de l'utilisateur d'abord, puis `langues\` à côté de l'exécutable.
+fn language_dirs(p: &Paths) -> [PathBuf; 2] {
+    [p.user.join("langues"), p.app.join("langues")]
+}
+
+/// Fichiers `<code>.json` de `dirs` : (code, contenu). Le premier dossier gagne ; un fichier illisible est ignoré.
+fn read_languages(dirs: &[PathBuf]) -> Vec<(String, Value)> {
+    let mut out: Vec<(String, Value)> = Vec::new();
+    for dir in dirs {
+        for p in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
+            let code = p.file_stem().and_then(|x| x.to_str()).unwrap_or_default().to_lowercase();
+            let valid = p.extension().is_some_and(|x| x == "json") && (2..=8).contains(&code.len()) && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+            if !valid || code == "fr" || out.iter().any(|(c, _)| *c == code) {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&p) else { continue };
+            if let Some(v) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).ok().filter(|v| v["strings"].is_object()) {
+                out.push((code, v));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+/// Langues ajoutées par l'utilisateur, lues par ui/js/i18n.js : { code: contenu du fichier }.
+#[tauri::command]
+fn languages(state: State<AppState>) -> Value {
+    Value::Object(read_languages(&language_dirs(&state.paths)).into_iter().collect())
 }
 
 /// Image de la bibliothèque (brochage illustré…) en data URL.
@@ -422,6 +451,7 @@ fn main() {
             open_path,
             find_datasheet,
             library_image,
+            languages,
             write_file,
             read_file,
             check_update
@@ -432,7 +462,25 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::write_blocks;
+    use super::{read_languages, write_blocks};
+
+    #[test]
+    fn langues_ajoutees_a_cote_de_l_appli() {
+        let base = std::env::temp_dir().join(format!("gc-langues-{}", std::process::id()));
+        let (user, app) = (base.join("user"), base.join("app"));
+        for d in [&user, &app] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        std::fs::write(user.join("de.json"), "\u{feff}{\"name\":\"Deutsch\",\"strings\":{\"Lire\":\"Lesen\"}}").unwrap();
+        std::fs::write(app.join("de.json"), r#"{"name":"autre","strings":{}}"#).unwrap();
+        std::fs::write(app.join("es.json"), r#"{"name":"Español","strings":{"Lire":"Leer"}}"#).unwrap();
+        for (f, t) in [("it.json", "{ abîmé"), ("fr.json", r#"{"strings":{}}"#), ("notes.txt", "x"), ("pt.json", r#"{"autre":1}"#)] {
+            std::fs::write(app.join(f), t).unwrap();
+        }
+        let l = read_languages(&[user, app, base.join("absent")]);
+        assert_eq!(l.iter().map(|(c, v)| (c.as_str(), v["name"].as_str().unwrap())).collect::<Vec<_>>(), [("de", "Deutsch"), ("es", "Español")]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn enregistre_tout_et_avance_jusqu_au_bout() {

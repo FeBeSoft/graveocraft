@@ -19,7 +19,7 @@ window.GC_ABOUT = {
 
 L'interface est séparée des programmateurs : chaque modèle est un pilote à part (une DLL), qui apporte sa liste de puces et ses routines.
 
-Pour l'instant, seules les EEPROM I²C de la famille 24Cxx sont prises en charge. Les autres puces de la liste sont marquées « À venir ».
+GravéoCraft programme des EEPROM série (24Cxx, 93C66), des EPROM, des mémoires Flash et EEPROM parallèles et l'AT89C2051, et il teste des SRAM. Dans la liste, « Validée » désigne une puce essayée sur le matériel, « Même famille » une puce prise en charge mais pas encore essayée, et « À venir » une puce pas encore programmable.
 
 Avant d'écrire dans une puce, prenez l'habitude de la lire et d'enregistrer son contenu.`,
 
@@ -44,6 +44,8 @@ Composants tiers (licences compatibles avec la GPL-3) :
 
   // paragraphe propre à GravéoCraft, affiché après la déclaration commune
   rgpd: `GravéoCraft en particulier : il dialogue avec le programmateur uniquement par l'USB de votre ordinateur. Les contenus des puces, les projets et les réglages restent sur votre ordinateur.
+
+Après la programmation d'une puce pas encore testée, GravéoCraft propose un rapport (puce, résultat, versions du logiciel et de Windows, lignes du journal). Il s'affiche en entier, sans le contenu de la puce ni vos dossiers. Rien n'est envoyé automatiquement : c'est vous qui l'envoyez par e-mail, si vous le voulez. Votre adresse e-mail sert seulement à vous répondre. Cette proposition se désactive dans Options > Opérations > Rapport.
 
 La vérification des mises à jour n'a lieu que si vous indiquez un fichier version.json (Options > Général > Mises à jour). Elle peut se faire sans internet, depuis un dossier partagé ou une clé USB, et « Vérifier au démarrage » est désactivé par défaut.
 
@@ -74,5 +76,5 @@ Et merci à vous d'utiliser GravéoCraft : vos retours (onglet Contact) aident �
 
   maj: "Rien n'est vérifié automatiquement. Les nouvelles versions seront annoncées sur le site et sur GitHub. Pour mettre à jour, fermez GravéoCraft et remplacez son dossier par le nouveau ; vos réglages sont conservés.",
 
-  texteContact: "Une question, un problème, une puce essayée avec succès ? Écrivez-nous en joignant les informations de version et les dernières lignes du journal.",
+  texteContact: "Une question, un problème, une puce essayée avec succès ? Écrivez-nous en joignant les informations de version et les dernières lignes du journal. Après la programmation d'une puce non testée, GravéoCraft vous propose un rapport tout prêt.",
 };
