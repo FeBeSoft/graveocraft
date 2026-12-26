@@ -452,9 +452,10 @@ a.lnk:hover, .lnk:hover { text-decoration:underline; }
 .lever small { left:-14px; }
 
 /* ===== V11 ===== */
-.tbsplit { position:relative; display:flex; flex-direction:column; }
-.tbsplit .tb { height:52px; border-bottom-left-radius:0; border-bottom-right-radius:0; }
-.tbarrow { height:14px; width:74px; display:grid; place-items:center; border-radius:0 0 9px 9px; color:var(--muted); border:1px solid transparent; }
+.tbsplit { position:relative; display:flex; }
+.tbsplit .tb { width:70px; border-top-right-radius:0; border-bottom-right-radius:0; }
+.tbarrow { height:66px; width:18px; display:grid; place-items:center; border-radius:0 9px 9px 0; color:var(--muted); border:1px solid transparent; }
+.tbsplit:hover .tb, .tbsplit:hover .tbarrow { border-color:var(--line); }
 .tbarrow:hover { background:var(--hover); border-color:var(--line); color:var(--ink); }
 .tbmenu { position:absolute; z-index:60; top:70px; left:0; min-width:300px; padding:6px; border-radius:10px; border:1px solid var(--line2); background:var(--panel); box-shadow:var(--shadow); display:none; }
 .tbmenu.open { display:block; }

@@ -1439,7 +1439,7 @@ const HELP = {
   demarrage: ['Premiers pas', `<p>1. Branche le programmateur : GravéoCraft s'y connecte au démarrage (pastille en haut à droite).<br>2. Choisis la puce dans la <b>bibliothèque</b> à gauche (ou ${kb('Ctrl K')}).<br>3. Place-la dans le <b>ZIF</b> comme indiqué à droite, encoche vers le levier, puis ferme le levier.<br>4. <b>Lire</b> copie la puce dans le tampon ; <b>Programmer</b> écrit le tampon dans la puce.</p><p>Appuie sur ${kb('F1')} au-dessus d'une zone pour avoir l'aide de cette zone.</p>`],
   barre: ['Barre d\'outils', `<table>
     <tr><td>Ouvrir ${kb('Ctrl O')}</td><td>Charge un fichier .bin ou .hex (Intel) dans le tampon, à la taille de la puce.</td></tr>
-    <tr><td>Enregistrer ${kb('Ctrl S')}</td><td>Réécrit le fichier ouvert. La petite flèche dessous : enregistrer sous (.bin, .hex), image GravéoCraft (.gci : puce, programmateur, signets et données dans un seul fichier), projet (.gcp).</td></tr>
+    <tr><td>Enregistrer ${kb('Ctrl S')}</td><td>Réécrit le fichier ouvert. La petite flèche à droite : enregistrer sous (.bin, .hex), image GravéoCraft (.gci : puce, programmateur, signets et données dans un seul fichier), projet (.gcp).</td></tr>
     <tr><td>Ouvrir ${kb('Ctrl O')}</td><td>Accepte aussi les images .gci et les projets .gcp.</td></tr>
     <tr><td>Comparer</td><td>Compare le tampon avec un fichier, dans une fenêtre.</td></tr>
     <tr><td>Identifier ${kb('F2')}</td><td>Cherche la puce présente (EEPROM I²C pour l'instant).</td></tr>
