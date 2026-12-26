@@ -861,7 +861,7 @@ ATMEL_AT24C256;Mémoires série;I²C (24Cxx);ATMEL;AT24C256;DIP-8;8;17;32768;P24
 ATMEL_AT24C512;Mémoires série;I²C (24Cxx);ATMEL;AT24C512;DIP-8;8;17;65536;P24C853;famille;read|write|erase|blank|verify|detect;5,0;;engine=i2c,ab=2
 ATMEL_AT93C46_128x8;Mémoires série;Microwire (93Cxx);ATMEL;AT93C46 128x8;DIP-8;8;15;128;P93C853;a_venir;;;;
 ATMEL_AT93C56_256x8;Mémoires série;Microwire (93Cxx);ATMEL;AT93C56 256x8;DIP-8;8;15;256;P93C853;a_venir;;;;
-ATMEL_AT93C66_512x8;Mémoires série;Microwire (93Cxx);ATMEL;AT93C66 512x8;DIP-8;8;15;512;P93C853;famille;read|write|erase|blank|verify;5,0;;engine=microwire
+ATMEL_AT93C66_512x8;Mémoires série;Microwire (93Cxx);ATMEL;AT93C66 512x8;DIP-8;8;15;512;P93C853;validee;read|write|erase|blank|verify;5,0;;engine=microwire
 ATMEL_AT93C86_2k_x8;Mémoires série;Microwire (93Cxx);ATMEL;AT93C86 2k x8;DIP-8;8;15;2048;P93C853;a_venir;;;;
 ATMEL_AT93C46_64x16;Mémoires série;Microwire (93Cxx);ATMEL;AT93C46 64x16;DIP-8;8;15;128;P93C853X16;a_venir;;;;
 ATMEL_AT93C56_128x16;Mémoires série;Microwire (93Cxx);ATMEL;AT93C56 128x16;DIP-8;8;15;256;P93C853X16;a_venir;;;;
