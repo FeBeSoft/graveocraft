@@ -98,17 +98,6 @@
       <button class="tb" data-cmd="goto" title="Aller à une adresse (Ctrl G)"><svg class="big"><use href="#i-goto"/></svg><span class="lbl">Aller à</span></button>
       <button class="tb" data-cmd="find" title="Chercher des octets ou un texte (Ctrl F)"><svg class="big"><use href="#i-find"/></svg><span class="lbl">Chercher</span></button>
     </div></div>
-    <div class="job idle" id="job" data-help="operations">
-      <div class="l1">
-        <span class="dot" id="jobDot"></span><span class="state" id="jobState">Prêt</span>
-        <span class="meta" id="jobMeta"></span>
-        <span class="grow"></span>
-        <button class="act" id="jobAct" style="display:none"></button>
-        <button class="iconbtn" id="jobCancel" title="Annuler l'opération" style="display:none;width:26px;height:26px"><svg class="ico" style="width:14px"><use href="#i-x"/></svg></button>
-      </div>
-      <div class="bar"><i id="jobBar" style="width:0"></i></div>
-      <div class="steps" id="jobSteps"></div>
-    </div>
   </nav>
 
   <div class="body">
@@ -206,10 +195,25 @@
 
   <footer class="status">
     <span class="s" id="sbConn"><span class="dot"></span>non connecté</span>
+    <button class="s sbjob" id="sbJob" title="Ouvrir la fenêtre de progression" style="display:none"><span class="dot" id="sbJobDot"></span><b id="sbJobState"></b><span id="sbJobMeta"></span></button>
     <span class="grow"></span>
     <span class="s" id="sbDriver"></span>
     <span class="s">GravéoCraft <b id="sbVer"></b></span>
   </footer>
+</div>
+
+<!-- ===== fenêtre : progression d'une opération ===== -->
+<div class="wnd job idle" id="wJob" data-help="operations">
+  <div class="wt"><img alt="" src="img/icon-64.png"><b>Progression</b><span class="sub" id="jobChip"></span><span class="grow"></span>
+    <button class="wbtn x" data-close title="Masquer la fenêtre (l'opération continue)"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="jobb">
+    <div class="l1"><span class="dot" id="jobDot"></span><span class="state" id="jobState">Prêt</span><span class="grow"></span><span class="pct" id="jobPct"></span></div>
+    <div class="bar"><i id="jobBar" style="width:0"></i></div>
+    <div class="meta" id="jobMeta"></div>
+    <div class="steps" id="jobSteps"></div>
+  </div>
+  <div class="jobf"><button class="act" id="jobAct" style="display:none"></button><span class="grow"></span>
+    <button class="ghost" id="jobCancel" style="display:none">Annuler</button><button class="ghost" id="jobClose" data-close>Fermer</button></div>
 </div>
 
 <!-- ===== fenêtre : comparaison ===== -->

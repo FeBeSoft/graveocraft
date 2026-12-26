@@ -25,7 +25,7 @@ const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String
 /* ===================== état ===================== */
 const DEFAULTS = {
   theme: 'dark', driver: null,
-  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, confirm: true, ascii: true, pinColors: true, zifNums: true, logMax: 5000, autoConnect: true, updateAuto: false, updateSrc: '', dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
+  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, confirm: true, ascii: true, pinColors: true, zifNums: true, logMax: 5000, autoConnect: true, updateAuto: false, updateSrc: '', dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
     serial: { addr: 0, len: 2, fmt: 'le', start: 1, step: 1, next: 1, detect: false } },
   drivers: {}, favorites: {}, recents: {}, lastChip: {},
 };
@@ -842,14 +842,22 @@ $('cFirst').onclick = () => { cFollow = false; cPage = 0; renderCmp(); }; $('cLa
 $('cmpL').onscroll = () => { $('cmpR').scrollTop = $('cmpL').scrollTop; }; $('cmpR').onscroll = () => { $('cmpL').scrollTop = $('cmpR').scrollTop; };
 $('cmpFix').onclick = () => { closeWnd('wCmp'); runProgram({ addrs: S.cmp.diffs.slice(), label: 'Reprogrammation' }); };
 
-/* ===================== encart d'opération ===================== */
-const job = { t0: 0, timer: null, steps: [] };
+/* ===================== fenêtre de progression ===================== */
+const job = { t0: 0, timer: null, steps: [], kind: 'idle', label: '', g: 0, end: null };
+/** Fenêtre de progression et rappel dans la barre du bas. */
 function jobSet(kind, state, meta = '', f = null) {
-  $('job').className = 'job ' + kind; $('jobDot').className = 'dot' + (kind === 'ok' ? ' on' : kind === 'bad' ? ' bad' : '');
-  $('jobState').textContent = state; $('jobMeta').textContent = meta;
-  if (f != null) $('jobBar').style.width = Math.round(f * 100) + '%';
-  $('jobCancel').style.display = kind === 'run' ? '' : 'none';
-  if (kind === 'run' && !job.liveAct) $('jobAct').style.display = 'none';
+  job.kind = kind;
+  const run = kind === 'run', dot = 'dot' + (kind === 'ok' ? ' on' : kind === 'bad' ? ' bad' : '');
+  $('wJob').classList.remove('idle', 'run', 'ok', 'bad'); $('wJob').classList.add(kind);
+  $('jobDot').className = $('sbJobDot').className = dot;
+  $('jobState').textContent = $('sbJobState').textContent = state; $('sbJobMeta').textContent = meta;
+  $('jobMeta').textContent = run ? meta.replace(/^\d+ % · /, '') : meta;   // le pourcentage est déjà affiché en grand
+  if (!run) $('jobPct').textContent = '';
+  $('jobChip').textContent = S.chip?.name || '';
+  if (f != null) { $('jobBar').style.width = Math.round(f * 100) + '%'; if (run) $('jobPct').textContent = Math.round(f * 100) + ' %'; }
+  $('jobCancel').style.display = run ? '' : 'none'; $('jobClose').style.display = run ? 'none' : '';
+  $('sbJob').style.display = kind === 'idle' ? 'none' : '';
+  if (run && !job.liveAct) $('jobAct').style.display = 'none';
 }
 function jobAction(label, cls, fn) { const b = $('jobAct'); b.style.display = label ? '' : 'none'; b.className = 'act ' + (cls || ''); b.innerHTML = label ? `<svg class="ico" style="width:13px"><use href="#i-ext"/></svg>${esc(label)}` : ''; b.onclick = fn; }
 function jobSteps(list) { job.steps = list; const k = list.findIndex(x => x[0] === 'now');
@@ -857,13 +865,21 @@ function jobSteps(list) { job.steps = list; const k = list.findIndex(x => x[0] =
 function stepUpdate(i, s) { if (job.steps[i]) { job.steps[i][0] = s; jobSteps(job.steps); } }
 let progFn = null, dataFn = null;
 function jobProgress(label, lo = 0, hi = 1) {
-  progFn = f => { const g = lo + (hi - lo) * f, el = (performance.now() - job.t0) / 1000, eta = g > 0.03 ? el / g - el : null;
-    jobSet('run', label + '…', `${Math.round(g * 100)} % · ${el.toFixed(0)} s${eta != null ? ' · reste ≈ ' + eta.toFixed(0) + ' s' : ''}`, g); };
+  job.label = label; job.g = lo; job.end = null; jobTick();
+  progFn = f => { const now = performance.now(), el = now - job.t0; job.g = lo + (hi - lo) * f;
+    job.end = job.g > 0.03 ? now + el / job.g - el : null; jobTick(); };
+}
+/** Rafraîchi à chaque bloc et 4 fois par seconde : le temps avance même entre deux blocs. */
+function jobTick() {
+  if (!S.busy || !job.label) return;
+  const now = performance.now(), left = job.end == null ? null : Math.max(0, (job.end - now) / 1000);
+  jobSet('run', job.label + '…', `${Math.round(job.g * 100)} % · ${((now - job.t0) / 1000).toFixed(0)} s${left != null ? ' · reste ≈ ' + left.toFixed(0) + ' s' : ''}`, job.g);
 }
 listen('gc-progress', e => progFn && progFn(e.payload));
 listen('gc-data', e => dataFn && dataFn(e.payload.offset, e.payload.bytes));
 listen('gc-log', e => log(e.payload.kind, e.payload.text));
-$('jobCancel').onclick = () => { invoke('cancel'); log('warn', 'Annulation demandée…'); };
+$('jobCancel').onclick = () => { $('jobCancel').disabled = true; invoke('cancel'); log('warn', 'Annulation demandée…'); };
+$('sbJob').onclick = () => openWnd('wJob');
 
 function updateButtons() {
   const c = S.chip, conn = !!S.conn;
@@ -874,11 +890,13 @@ function updateButtons() {
 async function run(label, steps, fn) {
   if (S.busy) return false;
   if (!(await leaveEdit())) return false;
-  S.busy = true; updateButtons(); job.t0 = performance.now(); jobSteps(steps); jobSet('run', label + '…', '', 0);
+  S.busy = true; updateButtons(); job.t0 = performance.now(); jobSteps(steps); job.label = label; job.g = 0; job.end = null; jobSet('run', label + '…', '', 0);
+  $('jobCancel').disabled = false; openWnd('wJob'); job.timer = setInterval(jobTick, 250);
   let ok = true;
   try { await fn(); }
-  catch (e) { ok = false; const m = String(e?.message || e); jobSet('bad', label + ' : échec', m.slice(0, 160)); jobAction('Journal', 'bad', () => openWnd('wLog')); log('err', `${label} : ${m}`); job.steps.forEach((s, i) => s[0] === 'now' && stepUpdate(i, 'fail')); }
-  finally { S.busy = false; progFn = null; dataFn = null; S.live = null; updateButtons(); renderAll(); }
+  catch (e) { ok = false; const m = String(e?.message || e); if (m === 'opération annulée') jobSet('bad', 'Opération annulée', label); else jobSet('bad', label + ' : échec', m.slice(0, 300)); jobAction('Journal', 'bad', () => openWnd('wLog')); log('err', `${label} : ${m}`); job.steps.forEach((s, i) => s[0] === 'now' && stepUpdate(i, 'fail')); }
+  finally { clearInterval(job.timer); job.label = ''; S.busy = false; progFn = null; dataFn = null; S.live = null; updateButtons(); renderAll();
+    if (job.kind === 'ok' && (A().jobClose || SER.on)) closeWnd('wJob'); }
   return ok;
 }
 const call = (req, data) => invoke('call', { req, data: data ? Array.from(data) : null });
@@ -1176,7 +1194,8 @@ async function serWait(ok, n, c) {
 /* ===================== fenêtres ===================== */
 function openWnd(id) {
   const w = $(id); w.classList.add('open');
-  w.style.left = Math.max(0, (innerWidth - w.offsetWidth) / 2) + 'px'; w.style.top = Math.max(0, (innerHeight - w.offsetHeight) / 2) + 'px';
+  if (id !== 'wJob' || !w.style.left) {   // la fenêtre de progression reste où on l'a mise
+    w.style.left = Math.max(0, (innerWidth - w.offsetWidth) / 2) + 'px'; w.style.top = Math.max(0, (innerHeight - w.offsetHeight) / 2) + 'px'; }
   document.querySelectorAll('.wnd').forEach(x => x.style.zIndex = 70); w.style.zIndex = 75;
   if (id === 'wCmp') { if (!S.cmp) { closeWnd(id); return log('info', 'Rien à comparer : lance une vérification ou « Comparer » avec un fichier.'); } di = 0; cPage = S.cmp.diffs.length ? Math.floor(S.cmp.diffs[0] / PAGE) : 0; renderCmp(); }
   if (id === 'wLog') { renderLog(); const jt = $('jtable'); jt.scrollTop = jt.scrollHeight; }
@@ -1200,6 +1219,7 @@ const OPT = {
   ops: { g: 'Application', n: 'Opérations', i: 'i-write', d: 'Lecture, écriture et vérification.', tabs: {
     'Écriture': [tog('verify', 'Vérifier après écriture', 'Relit la puce et compare avec le tampon.'), tog('onlyDiff', "N'écrire que les octets modifiés", "Quand la puce a déjà été lue : elle est relue juste avant l'écriture, puis seules les différences sont écrites."), num('wait', "Temps d'écriture par octet", 'Valeur de TopWin6 : 10 ms.', 'ms', 1, 50)],
     'Vérification': [tog('autoCompare', 'Ouvrir la comparaison automatiquement', "Dès qu'une divergence est trouvée.")],
+    'Progression': [tog('jobClose', 'Fermer la fenêtre de progression après une réussite', 'Le résultat reste affiché dans la barre du bas.')],
     'Sécurité': [tog('confirm', "Confirmer avant d'effacer ou de programmer", '')],
   } },
   view: { g: 'Application', n: 'Affichage', i: 'i-panel', d: 'Tampon hexadécimal et ZIF.', tabs: {
@@ -1451,7 +1471,7 @@ const HELP = {
     <tr><td>Auto ${kb('F10')}</td><td>Programmer puis vérifier.</td></tr>
     <tr><td>Remplir, Aller à ${kb('Ctrl G')}, Chercher ${kb('Ctrl F')}</td><td>Outils du tampon. Chercher accepte des octets (DE AD) ou un texte entre guillemets.</td></tr></table>
     <p>Les boutons grisés ne sont pas disponibles : programmateur non connecté, ou opération pas encore prise en charge pour cette puce.</p>`],
-  operations: ['Opération en cours', `<p>L'encart à droite des icônes montre l'opération : étapes, pourcentage, temps restant. Le bouton ✕ l'annule.</p><p>En cas de divergence après une vérification, « Voir la comparaison » ouvre la fenêtre de comparaison.</p>`],
+  operations: ['Opération en cours', `<p>Une fenêtre s'ouvre pendant la lecture, l'écriture ou l'effacement : étapes, pourcentage, temps restant et bouton <b>Annuler</b>. Le reste de l'application continue de répondre. On peut déplacer cette fenêtre ou la masquer avec ✕, l'opération continue : un clic sur l'état affiché dans la barre du bas la rouvre.</p><p>En cas de divergence après une vérification, « Voir la comparaison » ouvre la fenêtre de comparaison.</p>`],
   bibliotheque: ['Bibliothèque de puces', `<p>Deux onglets : <b>Favoris · récents</b>, et <b>Bibliothèque</b> où l'on descend catégorie → marque → puce (flèche ‹ pour remonter).</p>
     <p>Pastille verte : validée sur le matériel · jaune : même famille qu'une validée · grise : à venir. L'étoile ajoute ou retire un favori.</p>
     <p>La recherche (${kb('Ctrl K')} ou ${kb('/')}) cherche dans toutes les puces ; ${kb('Entrée')} choisit la première.</p><p>La liste des puces est fournie par la DLL du programmateur (devices.csv).</p>`],
@@ -1511,7 +1531,7 @@ addEventListener('keydown', e => {
     if (k) { e.preventDefault(); CMDS[k](); return; }
     if (e.key.toLowerCase() === 'k') { e.preventDefault(); focusSearch(); return; }
   }
-  if (e.key === 'Escape') { sheetOpen(false); const w = [...document.querySelectorAll('.wnd.open')].sort((a, b) => b.style.zIndex - a.style.zIndex)[0]; if (w) closeWnd(w.id); return; }
+  if (e.key === 'Escape') { sheetOpen(false); const w = [...document.querySelectorAll('.wnd.open')].filter(x => x.id !== 'wJob' || !S.busy).sort((a, b) => b.style.zIndex - a.style.zIndex)[0]; if (w) closeWnd(w.id); return; }
   if (inField) return;
   if (e.key === '/') { e.preventDefault(); focusSearch(); }
   if (e.key === 'PageDown') { e.preventDefault(); S.page++; renderPage(); }

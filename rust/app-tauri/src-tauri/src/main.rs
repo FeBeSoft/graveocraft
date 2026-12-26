@@ -15,7 +15,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 struct AppState {
     drivers: Vec<Driver>,
@@ -207,12 +207,18 @@ async fn disconnect(state: State<'_, AppState>) -> Result<(), String> {
     Ok(())
 }
 
-/// Transmet une requête au pilote du programmateur ouvert.
+/// Transmet une requête au pilote du programmateur ouvert, dans un fil réservé :
+/// une lecture ou une écriture peut durer plusieurs minutes sans gêner l'interface.
 #[tauri::command]
-async fn call(state: State<'_, AppState>, req: Request, data: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
-    let g = state.session.lock().map_err(|_| "session verrouillée".to_string())?;
-    let (_, sess) = g.as_ref().ok_or("aucun programmateur connecté")?;
-    sess.call(&req, data.as_deref().unwrap_or(&[]))
+async fn call(app: AppHandle, req: Request, data: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let g = state.session.lock().map_err(|_| "session verrouillée".to_string())?;
+        let (_, sess) = g.as_ref().ok_or("aucun programmateur connecté")?;
+        sess.call(&req, data.as_deref().unwrap_or(&[]))
+    })
+    .await
+    .map_err(|e| format!("opération interrompue : {e}"))?
 }
 
 /// Demande l'arrêt de l'opération en cours.

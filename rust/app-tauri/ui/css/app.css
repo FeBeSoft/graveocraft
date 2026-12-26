@@ -76,17 +76,27 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 .tb.danger:hover { color:var(--err); background:var(--errbg); }
 .tb.go { color:var(--ok); }
 /* l'encart d'opération prend toute la place restante */
-.job { flex:1 1 auto; min-width:240px; display:flex; flex-direction:column; justify-content:center; gap:7px; padding:8px 14px; border-radius:9px; border:1px solid var(--line); background:var(--panel); }
-.job .l1 { display:flex; align-items:center; gap:10px; min-width:0; }
-.job .state { font-weight:600; font-size:14px; white-space:nowrap; }
-.job .meta { color:var(--muted); font-family:var(--mono); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wnd.job { width:min(520px, 94vw); min-width:0; min-height:0; resize:none; }
+.jobb { display:flex; flex-direction:column; gap:12px; padding:18px 18px 16px; }
+.job .l1 { display:flex; align-items:center; gap:10px; }
+.job .state { font-weight:600; font-size:16px; }
+.job .pct { font-family:var(--mono); font-size:20px; font-weight:600; color:var(--ink); }
+.job .meta { color:var(--muted); font-family:var(--mono); font-size:12px; line-height:1.5; min-height:18px; overflow-wrap:anywhere; }
+.job .bar { height:10px; }
+.jobf { display:flex; align-items:center; gap:8px; padding:10px 14px; border-top:1px solid var(--line); background:var(--panel2); }
+/* reflet qui passe sur la jauge : l'appli vit même entre deux blocs */
+.job.run .bar { position:relative; }
+.job.run .bar::after { content:""; position:absolute; inset:0; width:30%; background:linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); animation:jobshine 1.4s linear infinite; }
+@keyframes jobshine { from { transform:translateX(-100%); } to { transform:translateX(340%); } }
+.sbjob { color:var(--muted); font-size:11.5px; padding:0 8px; height:20px; border-radius:5px; }
+.sbjob:hover { background:var(--hover); }
 .job .act { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px; border-radius:6px; border:1px solid var(--line2); color:var(--ink2); font-size:12px; white-space:nowrap; }
 .job .act:hover { background:var(--hover); }
 .job .act.bad { border-color:var(--errbg); color:var(--err); background:var(--errbg); }
 .bar { height:5px; border-radius:99px; background:var(--field); overflow:hidden; }
 .bar > i { display:block; height:100%; width:0; background:linear-gradient(90deg, var(--acc), #FF8A00); border-radius:99px; transition:width .12s linear; }
 .job.ok .bar > i { background:var(--ok); } .job.bad .bar > i { background:var(--err); }
-.job .steps { display:flex; gap:14px; font-size:11.5px; color:var(--dim); }
+.job .steps { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--dim); }
 .job .steps span.done { color:var(--ok); } .job .steps span.fail { color:var(--err); } .job .steps span.now { color:var(--acc); }
 
 /* ---------- corps ---------- */

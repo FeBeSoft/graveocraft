@@ -160,6 +160,12 @@
   "Comparaison en direct": "Live comparison",
   "Voir la comparaison": "Show the comparison",
   "Fermer": "Close",
+  "Progression": "Progress",
+  "Opération annulée": "Operation cancelled",
+  "Ouvrir la fenêtre de progression": "Open the progress window",
+  "Masquer la fenêtre (l'opération continue)": "Hide the window (the operation goes on)",
+  "Fermer la fenêtre de progression après une réussite": "Close the progress window after a success",
+  "Le résultat reste affiché dans la barre du bas.": "The result stays visible in the bottom bar.",
   "Annuler": "Cancel",
   "Appliquer": "Apply",
   "Rétablir les valeurs par défaut": "Restore defaults",
@@ -547,6 +553,7 @@
   "Écriture {0} o": "Writing {0} B",
   "{0} % · {1} s · reste ≈ {2} s": "{0} % · {1} s · ≈ {2} s left",
   "{0} % · {1} s": "{0} % · {1} s",
+  "{0} s · reste ≈ {1} s": "{0} s · ≈ {1} s left",
   "{0} : échec": "{0}: failed",
   "{0} terminée": "{0} complete",
   "Vérification : {0} divergences": "Verification: {0} differences",
@@ -661,7 +668,7 @@
   ],
   "operations": [
    "Current operation",
-   "<p>The panel to the right of the icons shows the operation: steps, percentage, time left. The ✕ button cancels it.</p><p>During a verification, « Live comparison » opens the comparison window, which fills in while the chip is read back.</p>"
+   "<p>A window opens while reading, writing or erasing: steps, percentage, time left and a <b>Cancel</b> button. The rest of the application keeps responding. You can move this window or hide it with ✕, the operation goes on: click the state shown in the bottom bar to open it again.</p><p>During a verification, « Live comparison » opens the comparison window, which fills in while the chip is read back.</p>"
   ],
   "bibliotheque": [
    "Chip library",
