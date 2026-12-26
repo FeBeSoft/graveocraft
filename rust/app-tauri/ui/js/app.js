@@ -1610,7 +1610,7 @@ const HELP = {
     <tr><td>Identifier ${kb('F2')}</td><td>Cherche la puce présente (EEPROM I²C pour l'instant).</td></tr>
     <tr><td>Lire ${kb('F5')}</td><td>Puce → tampon, affiché en direct.</td></tr>
     <tr><td>Vierge ? ${kb('F6')}</td><td>Vérifie que la puce ne contient que des FF.</td></tr>
-    <tr><td>Effacer ${kb('F7')}</td><td>Écrit FF partout (EEPROM) ; une EPROM s'efface aux UV.</td></tr>
+    <tr><td>Effacer ${kb('F7')}</td><td>Écrit FF partout (EEPROM) ; une EPROM s'efface aux UV, sauf la W27C512, effacée par le programmateur.</td></tr>
     <tr><td>Programmer ${kb('F8')}</td><td>Tampon → puce, puis vérification si l'option est cochée.</td></tr>
     <tr><td>Vérifier ${kb('F9')}</td><td>Relit la puce et la compare au tampon.</td></tr>
     <tr><td>Auto ${kb('F10')}</td><td>Programmer puis vérifier.</td></tr>

@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Model {
     Eprom,
+    W27,
     Flash,
     Eeprom,
     Sram,
@@ -21,6 +22,8 @@ pub struct Firmware {
     pub mem: Vec<u8>,
     /// octets qui refusent la programmation tant que le compteur n'est pas à zéro
     pub weak: Vec<(usize, u32)>,
+    /// impulsions d'effacement sans effet (W27C512)
+    pub stubborn: u32,
     pub contacts: [u8; 5],
     pub power_ok: bool,
     pub faults: Vec<String>,
@@ -34,8 +37,11 @@ pub struct Firmware {
     pub vcc: u8,
     pub vcc_volts: u8,
     pub vpp: u8,
+    /// broches reliées à VPP : elles s'ajoutent jusqu'à la coupure
+    vpp_pins: [bool; 41],
     pub vpp_volts: u8,
     pulse: bool,
+    long_pulse: bool,
     buf: Vec<u8>,
     out: Vec<u8>,
     unlock: Vec<(usize, u8)>,
@@ -49,13 +55,13 @@ pub struct Firmware {
 impl Firmware {
     pub fn new(model: Model, mem: Vec<u8>) -> Self {
         let contacts = match (model, mem.len()) {
-            (Model::Eprom | Model::Eeprom, _) | (Model::Sram, 32768) => [0xc0, 0xff, 0xff, 0xff, 0x03],
+            (Model::Eprom | Model::W27 | Model::Eeprom, _) | (Model::Sram, 32768) => [0xc0, 0xff, 0xff, 0xff, 0x03],
             (Model::Flash | Model::Sram, _) => [0xf0, 0xff, 0xff, 0xff, 0x0f],
             (Model::Mcs51, _) => [0x00, 0xfc, 0xff, 0x3f, 0x00],
             (Model::Microwire, _) => [0; 5],
         };
         Firmware {
-            model, mem, contacts, weak: vec![], power_ok: true, faults: vec![], replies: vec![], written: 0, pins: [true; 41], low: 0, latch: 0,
+            model, mem, contacts, weak: vec![], stubborn: 0, vpp_pins: [false; 41], long_pulse: false, power_ok: true, faults: vec![], replies: vec![], written: 0, pins: [true; 41], low: 0, latch: 0,
             dir: 0, vcc: 0, vcc_volts: 50, vpp: 0, vpp_volts: 0, pulse: false, buf: vec![], out: vec![], unlock: vec![], addr51: 0, bits: vec![],
             dout: None, do_level: true, wren: false,
         }
@@ -63,6 +69,7 @@ impl Firmware {
     fn addr_pins(&self) -> &'static [usize] {
         match self.model {
             Model::Eprom => &[31, 30, 27, 29, 8, 32, 33],
+            Model::W27 => &[31, 30, 27, 29, 8, 32, 33, 7],
             Model::Flash => &[31, 30, 27, 29, 8, 32, 33, 7, 6, 34, 5],
             Model::Eeprom => &[31, 30, 27, 29, 8],
             _ => &[31, 30, 27, 29, 8, 32, 7, 35, 6, 34, 5],
@@ -84,7 +91,7 @@ impl Firmware {
     fn vcc_pin(&self) -> u8 {
         match self.model {
             Model::Mcs51 => 30,
-            Model::Eprom | Model::Eeprom => 34,
+            Model::Eprom | Model::W27 | Model::Eeprom => 34,
             Model::Sram if self.mem.len() == 32768 => 34,
             _ => 36,
         }
@@ -96,7 +103,13 @@ impl Firmware {
         if self.model == Model::Flash { 35 } else { 33 }
     }
     fn data_out(&self) -> u8 {
-        let we_idle = self.model == Model::Eprom || self.pins[self.we()];
+        let we_idle = matches!(self.model, Model::Eprom | Model::W27) || self.pins[self.we()];
+        if self.vpp_pins[28] {
+            return 0xff;
+        }
+        if self.model == Model::W27 && self.vpp_pins[30] && self.vpp_volts == 0x78 && self.on() && !self.pins[26] && !self.pins[28] && self.dir == 0x0c {
+            return if self.low & 1 == 0 { 0xda } else { 0x08 };
+        }
         if self.on() && !self.pins[26] && !self.pins[28] && we_idle && self.dir == 0x0c { self.mem[self.addr()] } else { 0xff }
     }
     fn burn(&mut self, a: usize, v: u8) {
@@ -139,6 +152,26 @@ impl Firmware {
                     self.burn(a, d);
                 }
             }
+            Model::W27 if p == 26 => {
+                if fall {
+                    self.pulse = false;
+                    self.long_pulse = false;
+                }
+                let ready = rise && self.on() && self.vpp_pins[28] && self.pins[28] && self.dir == 0x0f;
+                if ready && self.pulse && self.vpp_volts == 0x78 && !self.vpp_pins[30] {
+                    let (a, d) = (self.addr(), self.latch);
+                    self.burn(a, d);
+                }
+                if ready && self.long_pulse && self.vpp_volts == 0x8c && self.vpp_pins[30] {
+                    let low = self.low == 0 && [31, 27, 29, 8, 32, 33, 7].iter().all(|&p| !self.pins[p]);
+                    if !low || self.latch != 0xff {
+                        self.faults.push("effacement W27C512 : adresses à 0 et données à FF attendues".into());
+                    }
+                    if self.stubborn > 0 { self.stubborn -= 1 } else { self.mem.fill(0xff) }
+                }
+            }
+            Model::W27 if p == 28 && fall && self.vpp_pins[28] => self.faults.push("/OE à 0 sous VPP".into()),
+            Model::W27 if p == 30 && fall && self.vpp_pins[30] => self.faults.push("A9 à 0 sous VPP".into()),
             Model::Eeprom if p == 33 && rise && self.on() && !self.pins[26] && self.pins[28] => {
                 let a = self.addr();
                 self.mem[a] = self.latch;
@@ -254,7 +287,7 @@ impl Firmware {
                 // broches du bus de données ; la 93C66 répond sur ZIF 18
                 let level = |p: usize| if p == 18 && self.model == Model::Microwire { self.do_level } else { self.pins[p] };
                 let v = [17, 18, 19, 21, 22, 23, 24, 25].iter().enumerate().map(|(i, &p)| u8::from(level(p)) << i).sum();
-                self.buf.push(v);
+                self.buf.push(if self.model == Model::W27 { self.data_out() } else { v });
             }
             0x25 => {
                 let v = if self.on() && self.pins[11] { self.mem[self.addr51 % self.mem.len()] } else { 0xff };
@@ -263,6 +296,7 @@ impl Firmware {
             0x11 => self.low = c[1].reverse_bits(),
             0x12 | 0x26 => self.latch = c[1],
             0x19 => self.pulse = true,
+            0x1c => self.long_pulse = true,
             0x27 => {
                 let mut v = Vec::with_capacity(1024);
                 for _ in 0..1024 {
@@ -286,7 +320,10 @@ impl Firmware {
             0x0e => match c[1] {
                 0x0f => self.vpp_volts = c[2],
                 0x13 => self.vcc_volts = c[2],
-                0x14 => self.vpp = c[2],
+                0x14 => {
+                    self.vpp = c[2];
+                    if c[2] == 0 { self.vpp_pins = [false; 41] } else { self.vpp_pins[c[2] as usize] = true }
+                }
                 0x15 => {
                     if c[2] == 0 && self.model == Model::Sram && self.vcc != 0 {
                         self.mem.fill(0x5a); // contenu perdu
@@ -433,6 +470,13 @@ mod captures {
             let f = go("04_programmation.pcap", vec![0xff; want.len()]);
             assert_eq!(f.mem.iter().zip(&want).filter(|(a, b)| a != b).count(), 0, "{dir} : programmation non reproduite");
         }
+        // W27C512 : la puce des captures n'a jamais répondu, seules les commandes comptent
+        let (dir, contacts) = ("07_W27C512", [0xc0, 0xff, 0xff, 0xff, 0x03]);
+        let want = file(&format!("{dir}/a_programmer.bin"));
+        let go = |f: &str, mem: Vec<u8>| replay(&root, &format!("{dir}/{f}"), Model::W27, mem, contacts);
+        go("01_lecture_initiale.pcap", vec![0xff; want.len()]);
+        assert!(go("03_effacement.pcap", vec![0; want.len()]).mem.iter().all(|&b| b == 0xff));
+        assert!(go("04_programmation.pcap", vec![0xff; want.len()]).mem == want);
         for (dir, f, contacts) in [("15_SRAM_32K", "01_test.pcap", [0xc0, 0xff, 0xff, 0xff, 0x03]), ("16_SRAM_128K", "01_test_2.pcap", [0xe0, 0xff, 0xff, 0xff, 0x0f]), ("17_SRAM_512K", "01_test.pcap", [0xf0, 0xff, 0xff, 0xff, 0x0f])] {
             let size = file(&format!("{dir}/a_programmer.bin")).len();
             let f = replay(&root, &format!("{dir}/{f}"), Model::Sram, vec![0; size], contacts);
@@ -462,6 +506,7 @@ fn dump_driver_streams() {
     let every = |n: usize| (0..n).collect::<Vec<_>>();
     for (dir, model, kind, size) in [
         ("08_M27C256B", Model::Eprom, Kind::Eprom, 32768),
+        ("07_W27C512", Model::W27, Kind::W27, 65536),
         ("10_SST39SF010A", Model::Flash, Kind::Flash, 131_072),
         ("09_CAT28C64B", Model::Eeprom, Kind::Eeprom, 8192),
         ("15_SRAM_32K", Model::Sram, Kind::Sram, 32768),
@@ -469,7 +514,7 @@ fn dump_driver_streams() {
         let c = Chip { kind, size };
         run(dir, "lecture", model, vec![], &|d, _| parallel::read(d, c, |_| {}, |_, _| {}).map(drop));
         run(dir, "ecriture", model, vec![0xff; size], &|d, w| parallel::write(d, c, w, &every(size), |_| {}));
-        if kind == Kind::Flash {
+        if matches!(kind, Kind::Flash | Kind::W27) {
             run(dir, "effacement", model, vec![0; size], &|d, _| parallel::erase(d, c, |_| {}));
         }
     }

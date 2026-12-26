@@ -25,6 +25,15 @@
    "datasheet": "https://www.microchip.com/en-us/product/at24c64d"
   },
   {
+   "match": "W27[CE]512(?!\\d)",
+   "title": "W27C512",
+   "description": "EPROM effaçable électriquement, 512 Kbit (64K × 8). Écriture sous 12 V, effacement complet sous 14 V dans le programmateur, sans UV. Remplace une 27C512 en lecture.",
+   "equivalents": [
+    "W27E512"
+   ],
+   "datasheet": "https://dtsheet.com/doc/168825/winbond-w27c512-70"
+  },
+  {
    "match": "27C?256(?!\\d)",
    "title": "27C256",
    "description": "EPROM 256 Kbit (32K × 8), effaçable aux UV (fenêtre) ou OTP. Programmation sous VPP 12,5 V (ou 21 V pour les anciennes, voir la référence).",

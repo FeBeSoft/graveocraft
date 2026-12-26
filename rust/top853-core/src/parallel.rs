@@ -1,9 +1,9 @@
-//! Mémoires parallèles : EPROM 27C256, Flash SST39SF0x0, EEPROM 28C64 et SRAM.
+//! Mémoires parallèles : EPROM 27C256, W27C512, Flash SST39SF0x0, EEPROM 28C64 et SRAM.
 //! Séquences relevées sur TopWin6 le 26/12/2026.
 
 use crate::session::{all, check_blank, check_power, check_size, high, low, powered, prepare, seq, to_program, Socket};
 use crate::transport::Retention;
-use crate::{Error, LogKind, Result, Top853, PIN_HIGH, PIN_LOW, READ_BUFFER};
+use crate::{from_hex, hex, Error, LogKind, Result, Top853, PIN_HIGH, PIN_LOW, READ_BUFFER};
 use std::time::{Duration, Instant};
 
 const BLOCK: usize = 1024;
@@ -14,6 +14,8 @@ const SRAM_REST_MS: u64 = 4500;
 pub enum Kind {
     /// 27C256, VPP 12,7 V
     Eprom,
+    /// W27C512 : VPP et /OE sur la même broche, 12 V pour écrire, 14 V pour effacer
+    W27,
     /// SST39SF010A / 020A / 040
     Flash,
     /// 28C64
@@ -41,7 +43,7 @@ impl Chip {
         // broches NC selon la capacité : TopWin6 n'y voit pas de contact
         match (self.kind, self.wide()) {
             (Kind::Eeprom, _) => Socket { pins: 28, pin1: 7, nc: &[7, 32] },
-            (Kind::Eprom, _) | (Kind::Sram, false) => Socket { pins: 28, pin1: 7, nc: &[] },
+            (Kind::Eprom | Kind::W27, _) | (Kind::Sram, false) => Socket { pins: 28, pin1: 7, nc: &[] },
             _ if self.size <= 131_072 => Socket { pins: 32, pin1: 5, nc: &[5, 34] },
             _ if self.size <= 262_144 => Socket { pins: 32, pin1: 5, nc: &[5] },
             _ => Socket { pins: 32, pin1: 5, nc: &[] },
@@ -51,6 +53,7 @@ impl Chip {
     fn address_pins(&self) -> (&'static [u8], &'static [u8]) {
         match self.kind {
             Kind::Eprom => (&[31, 30, 27, 29, 8, 32, 33], &[7, 6, 34, 35, 5]),
+            Kind::W27 => (&[31, 30, 27, 29, 8, 32, 33, 7], &[6, 34, 35, 5]),
             Kind::Flash => (&[31, 30, 27, 29, 8, 32, 33, 7, 6, 34, 5], &[35]),
             Kind::Eeprom => (&[31, 30, 27, 29, 8], &[32, 7, 34, 33]),
             Kind::Sram => (&[31, 30, 27, 29, 8, 32, 7, 35, 6, 34, 5], &[33]),
@@ -107,10 +110,15 @@ fn fetch(dev: &mut Top853, reads: &[Vec<u8>]) -> Result<Vec<u8>> {
 
 /// Met la puce sous tension, prête à être lue.
 fn up(dev: &mut Top853, chip: Chip, writing: bool) -> Result<()> {
-    prepare(dev, if chip.kind == Kind::Eprom { 0x7f } else { 0 }, Some(&chip.socket()), writing)?;
+    let vpp = match chip.kind {
+        Kind::Eprom => 0x7f,
+        Kind::W27 => 0x78,
+        _ => 0,
+    };
+    prepare(dev, vpp, Some(&chip.socket()), writing)?;
     match chip.kind {
         Kind::Flash => dev.stream(&seq("L26 L28"), "")?,
-        Kind::Eprom if !writing => dev.stream(&seq("L26 L28"), "")?,
+        Kind::Eprom | Kind::W27 if !writing => dev.stream(&seq("L26 L28"), "")?,
         Kind::Eeprom => dev.stream(&seq("H26 L28"), "")?,
         _ => {}
     }
@@ -126,7 +134,7 @@ fn select_read(dev: &mut Top853, chip: Chip) -> Result<()> {
             chip.address(&mut c, 0);
             c.extend(seq("L28 H26 L26"));
         }
-        Kind::Eprom | Kind::Eeprom => {
+        Kind::Eprom | Kind::W27 | Kind::Eeprom => {
             chip.address(&mut c, 0);
             c.extend(seq("H35 L28 L26"));
         }
@@ -159,7 +167,7 @@ fn down(dev: &mut Top853, chip: Chip, wrote: bool) -> Result<()> {
     dev.raw("0e140000", "VPP coupé")?;
     match chip.kind {
         Kind::Eprom => dev.stream(&all(PIN_LOW), "broches à 0")?,
-        Kind::Flash if !wrote => dev.stream(&all(PIN_LOW), "broches à 0")?,
+        Kind::Flash | Kind::W27 if !wrote => dev.stream(&all(PIN_LOW), "broches à 0")?,
         _ => dev.stream(&seq("H26"), "puce désélectionnée")?,
     }
     dev.raw("0e150000", "VCC coupé")?;
@@ -179,7 +187,7 @@ pub fn write(dev: &mut Top853, chip: Chip, data: &[u8], addrs: &[usize], mut pro
     check_size(data, chip.size)?;
     let mut need = vec![false; chip.size];
     match chip.kind {
-        Kind::Eprom | Kind::Flash => {
+        Kind::Eprom | Kind::W27 | Kind::Flash => {
             // l'écriture ne sait que passer des bits de 1 à 0 : on relit avant de toucher à la puce
             let now = read(dev, chip, |f| progress(f * 0.1), |_, _| {})?;
             let remedy = if chip.kind == Kind::Eprom { "efface-la aux UV" } else { "efface-la d'abord" };
@@ -202,7 +210,7 @@ pub fn write(dev: &mut Top853, chip: Chip, data: &[u8], addrs: &[usize], mut pro
         return sram_write(dev, chip, data, &need, &blocks, &mut progress);
     }
     let from = if chip.kind == Kind::Eeprom { 0.0 } else { 0.1 };
-    let tries = if chip.kind == Kind::Eprom { 10 } else { 3 };
+    let tries = if matches!(chip.kind, Kind::Eprom | Kind::W27) { 10 } else { 3 };
     powered(
         dev,
         |d| {
@@ -241,12 +249,16 @@ pub fn write(dev: &mut Top853, chip: Chip, data: &[u8], addrs: &[usize], mut pro
 fn write_block(dev: &mut Top853, chip: Chip, data: &[u8], base: usize, todo: &[usize]) -> Result<()> {
     let mut c = Vec::new();
     match chip.kind {
-        Kind::Eprom => {
+        Kind::Eprom | Kind::W27 => {
             c.extend(seq("H26 0e190f00"));
             chip.address(&mut c, base);
             c.extend(seq("H26 H26 H28"));
             dev.stream(&c, "bloc")?;
-            dev.raw("0e140700", "VPP sur la broche 1")?;
+            if chip.kind == Kind::W27 {
+                dev.raw("0e141c00", "VPP sur la broche 22")?;
+            } else {
+                dev.raw("0e140700", "VPP sur la broche 1")?;
+            }
             c = vec![0x1b];
             for a in base..base + BLOCK {
                 // FF ne programme rien : octets déjà bons ou non demandés
@@ -254,7 +266,9 @@ fn write_block(dev: &mut Top853, chip: Chip, data: &[u8], base: usize, todo: &[u
                 c.extend(seq("L26 L26 19 H26 28"));
             }
             dev.stream(&c, "programmation de 1 Ko")?;
-            dev.raw("0e140000", "VPP coupé")
+            dev.raw("0e140000", "VPP coupé")?;
+            // /OE partage la broche de VPP : on la laisse redescendre avant de relire
+            if chip.kind == Kind::W27 { dev.raw("1b1b", "attente 20 ms") } else { Ok(()) }
         }
         Kind::Flash => {
             c.extend(seq("H26 0e190f00"));
@@ -297,8 +311,11 @@ fn write_block(dev: &mut Top853, chip: Chip, data: &[u8], base: usize, todo: &[u
     }
 }
 
-/// Efface toute la puce (Flash) puis contrôle qu'elle est vierge.
+/// Efface toute la puce (Flash, W27C512) puis contrôle qu'elle est vierge.
 pub fn erase(dev: &mut Top853, chip: Chip, mut progress: impl FnMut(f32)) -> Result<()> {
+    if chip.kind == Kind::W27 {
+        return w27_erase(dev, chip, &mut progress);
+    }
     if chip.kind != Kind::Flash {
         return Err(Error::Other("cette puce ne s'efface pas par une commande".into()));
     }
@@ -334,6 +351,76 @@ pub fn erase(dev: &mut Top853, chip: Chip, mut progress: impl FnMut(f32)) -> Res
         |d| down(d, chip, false),
     )?;
     check_blank(&back)
+}
+
+/// Impulsions d'effacement avant abandon (fiche technique Winbond).
+const W27_TRIES: u32 = 20;
+
+/// Effacement électrique : 14 V sur /OE et A9, adresses à 0, données à FF, /CE à 0 pendant 100 ms.
+fn w27_erase(dev: &mut Top853, chip: Chip, p: Progress) -> Result<()> {
+    powered(
+        dev,
+        |d| {
+            up(d, chip, true)?;
+            w27_identify(d, chip)
+        },
+        |d| {
+            d.log(LogKind::Info, "Effacement en cours…");
+            for i in 0..W27_TRIES {
+                d.check_cancel()?;
+                // l'essai habituel occupe la jauge, les suivants se partagent la fin
+                let (from, to) = if i == 0 { (0.0, 0.9) } else { (0.9 + 0.1 * (i - 1) as f32 / W27_TRIES as f32, 0.9 + 0.1 * i as f32 / W27_TRIES as f32) };
+                let mut c = seq("H26 0e190f00");
+                chip.address(&mut c, 0);
+                c.extend(seq("12ff H28 H30"));
+                d.stream(&c, "effacement")?;
+                w27_volts(d, "8c")?;
+                d.raw("0e141c00", "14 V sur la broche 22")?;
+                d.raw("0e141e00", "14 V sur la broche 24")?;
+                d.stream(&seq("1b L26 1c H26"), "impulsion de 100 ms")?;
+                d.wait(150, from, from + (to - from) * 0.1, p);
+                d.raw("0e140000", "VPP coupé")?;
+                w27_volts(d, "78")?;
+                let back = read_all(d, chip, &mut |f| p(from + (to - from) * (0.1 + 0.9 * f)), &mut |_, _| {})?;
+                match check_blank(&back) {
+                    Err(e) if i + 1 == W27_TRIES => return Err(e),
+                    Err(_) => {}
+                    Ok(()) => break,
+                }
+            }
+            p(1.0);
+            Ok(())
+        },
+        |d| down(d, chip, true),
+    )
+}
+
+/// Règle VPP, sortie coupée.
+fn w27_volts(dev: &mut Top853, v: &str) -> Result<()> {
+    dev.raw("0e0f0000", "")?;
+    dev.raw(&"1b".repeat(25), "attente 250 ms")?;
+    dev.raw(&format!("0e0f{v}00"), "réglage de VPP")?;
+    dev.raw("1b1b1b", "attente 30 ms")
+}
+
+/// Identifiant du fabricant puis de la puce, avec 12 V sur A9. Il renseigne le journal sans rien bloquer.
+fn w27_identify(dev: &mut Top853, chip: Chip) -> Result<()> {
+    let mut c = seq("H26 0e190c00");
+    chip.address(&mut c, 0);
+    c.extend(seq("H30 L28"));
+    dev.stream(&c, "")?;
+    dev.raw("0e141e00", "12 V sur la broche 24")?;
+    // la commande 03 lit le bus de données sans toucher aux adresses ; 11 80 met A0 à 1
+    let r = dev.transaction(&from_hex("1b 091a 1b 03 1180 1b 03 081a 07"), 1, "identifiant", 4000, false);
+    dev.raw("0e140000", "VPP coupé")?;
+    dev.raw("1b1b", "attente 20 ms")?;
+    let id = r?;
+    if id[..2] == [0xda, 0x08] {
+        dev.log(LogKind::Ok, "Identifiant DA 08 : W27C512 reconnue");
+    } else {
+        dev.log(LogKind::Info, format!("Identifiant lu : {} (DA 08 attendu pour une W27C512)", hex(&id[..2])));
+    }
+    Ok(())
 }
 
 /// Remet en service une SRAM restée sous 2,5 V.
@@ -420,6 +507,7 @@ mod tests {
     use crate::sim::{sample, Model, Sim};
 
     const EPROM: Chip = Chip { kind: Kind::Eprom, size: 32768 };
+    const W27: Chip = Chip { kind: Kind::W27, size: 65536 };
     const FLASH: Chip = Chip { kind: Kind::Flash, size: 131_072 };
     const EEPROM: Chip = Chip { kind: Kind::Eeprom, size: 8192 };
     const SRAM: Chip = Chip { kind: Kind::Sram, size: 32768 };
@@ -435,6 +523,7 @@ mod tests {
     fn every_kind_reads_back_its_content() {
         for (chip, model) in [
             (EPROM, Model::Eprom),
+            (W27, Model::W27),
             (FLASH, Model::Flash),
             (Chip { size: 524_288, ..FLASH }, Model::Flash),
             (EEPROM, Model::Eeprom),
@@ -453,7 +542,7 @@ mod tests {
 
     #[test]
     fn blank_eprom_and_flash_are_programmed() {
-        for (chip, model) in [(EPROM, Model::Eprom), (FLASH, Model::Flash)] {
+        for (chip, model) in [(W27, Model::W27), (EPROM, Model::Eprom), (FLASH, Model::Flash)] {
             let want = sample(chip.size);
             let (sim, mut dev) = Sim::new(model, vec![0xff; chip.size]);
             let mut steps = vec![];
@@ -466,7 +555,7 @@ mod tests {
 
     #[test]
     fn programming_never_touches_a_chip_that_is_not_blank() {
-        for (chip, model) in [(EPROM, Model::Eprom), (FLASH, Model::Flash)] {
+        for (chip, model) in [(W27, Model::W27), (EPROM, Model::Eprom), (FLASH, Model::Flash)] {
             let mut mem = vec![0xff; chip.size];
             mem[0x1234] = 0;
             let (sim, mut dev) = Sim::new(model, mem.clone());
@@ -480,7 +569,7 @@ mod tests {
 
     #[test]
     fn only_requested_bytes_change() {
-        for (chip, model) in [(EPROM, Model::Eprom), (FLASH, Model::Flash), (EEPROM, Model::Eeprom)] {
+        for (chip, model) in [(W27, Model::W27), (EPROM, Model::Eprom), (FLASH, Model::Flash), (EEPROM, Model::Eeprom)] {
             let (sim, mut dev) = Sim::new(model, vec![0xff; chip.size]);
             write(&mut dev, chip, &vec![0x12; chip.size], &[5, 0x1fff], |_| {}).unwrap();
             let f = sim.get();
@@ -523,6 +612,34 @@ mod tests {
         assert!(steps.len() > 70 && steps.is_sorted(), "{}", steps.len());
         sim.assert_clean();
         assert!(erase(&mut dev, EPROM, |_| {}).is_err());
+    }
+
+    #[test]
+    fn w27c512_is_erased_electrically_with_retries() {
+        for stubborn in [0, 3] {
+            let (sim, mut dev) = Sim::new(Model::W27, sample(W27.size));
+            sim.get().stubborn = stubborn;
+            let mut steps = vec![];
+            erase(&mut dev, W27, |f| steps.push(f)).unwrap();
+            assert!(sim.get().mem.iter().all(|&b| b == 0xff));
+            assert!(steps.is_sorted() && steps.len() > 16 && steps.last() == Some(&1.0));
+            sim.assert_clean();
+        }
+        let (sim, mut dev) = Sim::new(Model::W27, vec![0; W27.size]);
+        sim.get().stubborn = 1000;
+        assert!(text(erase(&mut dev, W27, |_| {}).unwrap_err()).contains("effacement incomplet"));
+        assert_eq!(sim.get().stubborn, 1000 - W27_TRIES);
+        sim.assert_clean();
+    }
+
+    #[test]
+    fn w27c512_identifier_is_logged() {
+        let (sim, _) = Sim::new(Model::W27, vec![0xff; W27.size]);
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let s = seen.clone();
+        let mut dev = Top853::with_link(Box::new(sim), Box::new(move |_, t| s.lock().unwrap().push_str(&t)));
+        erase(&mut dev, W27, |_| {}).unwrap();
+        assert!(seen.lock().unwrap().contains("Identifiant DA 08"));
     }
 
     #[test]

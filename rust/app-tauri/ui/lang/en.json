@@ -678,6 +678,18 @@
   "écriture de 64 octets": "64-byte write",
   "cette puce ne s'efface pas par une commande": "this chip cannot be erased by a command",
   "Effacement en cours…": "Erasing…",
+  "EPROM effaçable électriquement, 512 Kbit (64K × 8). Écriture sous 12 V, effacement complet sous 14 V dans le programmateur, sans UV. Remplace une 27C512 en lecture.": "Electrically erasable EPROM, 512 Kbit (64K × 8). Written at 12 V, fully erased at 14 V in the programmer, without UV. Replaces a 27C512 for reading.",
+  "VPP sur la broche 22": "VPP on pin 22",
+  "14 V sur la broche 22": "14 V on pin 22",
+  "14 V sur la broche 24": "14 V on pin 24",
+  "12 V sur la broche 24": "12 V on pin 24",
+  "impulsion de 100 ms": "100 ms pulse",
+  "réglage de VPP": "VPP setting",
+  "attente 20 ms": "20 ms wait",
+  "attente 30 ms": "30 ms wait",
+  "attente 250 ms": "250 ms wait",
+  "identifiant": "identifier",
+  "Identifiant DA 08 : W27C512 reconnue": "Identifier DA 08: W27C512 recognized",
   "puce au repos": "chip idle",
   "SRAM gardée sous 2,5 V": "SRAM kept at 2.5 V",
   "SRAM gardée sous tension : son contenu disparaît à la prochaine opération sur une autre puce ou à la déconnexion": "SRAM kept powered: its content is lost at the next operation on another chip or when disconnecting",
@@ -923,6 +935,7 @@
   "Amorce OK (octet 0 = {0})": "Start OK (byte 0 = {0})",
   "{0} / {1} octets écrits": "{0} / {1} bytes written",
   "{0} Ko lus": "{0} KB read",
+  "Identifiant lu : {0} (DA 08 attendu pour une W27C512)": "Identifier read: {0} (DA 08 expected for a W27C512)",
   "{0} blocs de {1} octets écrits et relus": "{0} blocks of {1} bytes written and read back",
   "adresse 0x{0} hors de la puce": "address 0x{0} outside the chip",
   "l'octet 0x{0} ne se programme pas (lu {1}, attendu {2}) après {3} essais": "byte 0x{0} cannot be programmed (read {1}, expected {2}) after {3} attempts",
@@ -1023,7 +1036,7 @@
   ],
   "barre": [
    "Toolbar",
-   "<table><tr><td>Open [[Ctrl O]]</td><td>Loads a .bin or Intel .hex file into the buffer, at the chip size. Also opens .gci images and .gcp projects.</td></tr><tr><td>Save [[Ctrl S]]</td><td>Rewrites the opened file. The small arrow on the right: save as (.bin, .hex), GravéoCraft image (.gci: chip, programmer, bookmarks and data in one file), project (.gcp).</td></tr><tr><td>Compare</td><td>Compares the buffer with a file, in a window.</td></tr><tr><td>Identify [[F2]]</td><td>Looks for the inserted chip (I²C EEPROM for now).</td></tr><tr><td>Read [[F5]]</td><td>Chip → buffer, shown live.</td></tr><tr><td>Blank? [[F6]]</td><td>Checks that the chip holds only FF.</td></tr><tr><td>Erase [[F7]]</td><td>Writes FF everywhere (EEPROM); an EPROM is erased with UV light.</td></tr><tr><td>Program [[F8]]</td><td>Buffer → chip, then verification if the option is on.</td></tr><tr><td>Verify [[F9]]</td><td>Reads the chip back and compares it with the buffer.</td></tr><tr><td>Auto [[F10]]</td><td>Program then verify.</td></tr><tr><td>Fill, Go to [[Ctrl G]], Find [[Ctrl F]]</td><td>Buffer tools. Find accepts bytes (DE AD), a C array or quoted text.</td></tr></table><p>Greyed buttons are not available: programmer not connected, or operation not supported yet for this chip.</p>"
+   "<table><tr><td>Open [[Ctrl O]]</td><td>Loads a .bin or Intel .hex file into the buffer, at the chip size. Also opens .gci images and .gcp projects.</td></tr><tr><td>Save [[Ctrl S]]</td><td>Rewrites the opened file. The small arrow on the right: save as (.bin, .hex), GravéoCraft image (.gci: chip, programmer, bookmarks and data in one file), project (.gcp).</td></tr><tr><td>Compare</td><td>Compares the buffer with a file, in a window.</td></tr><tr><td>Identify [[F2]]</td><td>Looks for the inserted chip (I²C EEPROM for now).</td></tr><tr><td>Read [[F5]]</td><td>Chip → buffer, shown live.</td></tr><tr><td>Blank? [[F6]]</td><td>Checks that the chip holds only FF.</td></tr><tr><td>Erase [[F7]]</td><td>Writes FF everywhere (EEPROM); an EPROM is erased with UV light, except the W27C512, erased by the programmer.</td></tr><tr><td>Program [[F8]]</td><td>Buffer → chip, then verification if the option is on.</td></tr><tr><td>Verify [[F9]]</td><td>Reads the chip back and compares it with the buffer.</td></tr><tr><td>Auto [[F10]]</td><td>Program then verify.</td></tr><tr><td>Fill, Go to [[Ctrl G]], Find [[Ctrl F]]</td><td>Buffer tools. Find accepts bytes (DE AD), a C array or quoted text.</td></tr></table><p>Greyed buttons are not available: programmer not connected, or operation not supported yet for this chip.</p>"
   ],
   "operations": [
    "Current operation",

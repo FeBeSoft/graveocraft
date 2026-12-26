@@ -44,6 +44,7 @@ fn engine(d: &DeviceDef) -> Result<Engine, String> {
             Ok(Engine::I2c(i2c::Chip { size: d.size, addr_bytes: ab }))
         }
         Some("eprom") => parallel(parallel::Kind::Eprom),
+        Some("w27") => parallel(parallel::Kind::W27),
         Some("flash") => parallel(parallel::Kind::Flash),
         Some("eeprom") => parallel(parallel::Kind::Eeprom),
         Some("sram") => parallel(parallel::Kind::Sram),
@@ -319,6 +320,7 @@ mod tests {
                 Engine::Mcs51(size) => { assert_eq!(size, 2048); (20, 11) }
                 Engine::Parallel(c) => match c.kind {
                     parallel::Kind::Eprom => { assert_eq!(c.size, 32768); (28, 7) }
+                    parallel::Kind::W27 => { assert_eq!(c.size, 65536); (28, 7) }
                     parallel::Kind::Eeprom => { assert_eq!(c.size, 8192); (28, 7) }
                     parallel::Kind::Sram if c.size == 32768 => (28, 7),
                     _ => (32, 5),
@@ -333,6 +335,7 @@ mod tests {
     fn chips_captured_on_topwin_are_enabled() {
         for (key, ops) in [
             ("AMD_Am27C256_12_75V", "read|write|blank|verify"),
+            ("WINBOND_W27C512", "read|write|erase|blank|verify"),
             ("SST_SST39SF010", "read|write|erase|blank|verify"),
             ("SST_SST39SF040", "read|write|erase|blank|verify"),
             ("CATALYST_CAT28C64", "read|write|blank|verify"),
