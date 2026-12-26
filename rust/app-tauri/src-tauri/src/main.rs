@@ -259,9 +259,9 @@ fn save_settings(state: State<AppState>, settings: Value) -> Result<(), String> 
     std::fs::write(&p, text).map_err(|e| format!("{} : {e}", p.display()))
 }
 
-/// Avancement d'un enregistrement (événement `gc-save`).
+/// Avancement d'un enregistrement (`gc-save`) ou d'une ouverture (`gc-open`).
 #[derive(Clone, Serialize)]
-struct SaveStep {
+struct FileStep {
     path: String,
     done: f32,
 }
@@ -271,7 +271,7 @@ async fn write_steps(app: AppHandle, path: PathBuf, bytes: Vec<u8>) -> Result<()
     tauri::async_runtime::spawn_blocking(move || {
         let shown = path.display().to_string();
         write_blocks(&path, &bytes, |done| {
-            let _ = app.emit("gc-save", SaveStep { path: shown.clone(), done });
+            let _ = app.emit("gc-save", FileStep { path: shown.clone(), done });
         })
         .map_err(|e| format!("{shown} : {e}"))
     })
@@ -293,6 +293,32 @@ fn write_blocks(path: &Path, bytes: &[u8], mut step: impl FnMut(f32)) -> std::io
     f.sync_all()
 }
 
+/// Lit un fichier par blocs de 64 Ko ; `step` reçoit 0 au départ, puis la part lue après chaque bloc.
+fn read_blocks(path: &Path, mut step: impl FnMut(f32)) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    step(0.0);
+    let mut f = std::fs::File::open(path)?;
+    let size = f.metadata()?.len();
+    let mut out = Vec::new();
+    while f.by_ref().take(64 * 1024).read_to_end(&mut out)? > 0 {
+        step((out.len() as f32 / size.max(1) as f32).min(1.0));
+    }
+    Ok(out)
+}
+
+/// Lit un fichier dans un fil à part et annonce l'avancement à l'interface.
+async fn read_steps(app: AppHandle, path: PathBuf) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let shown = path.display().to_string();
+        read_blocks(&path, |done| {
+            let _ = app.emit("gc-open", FileStep { path: shown.clone(), done });
+        })
+        .map_err(|e| format!("{shown} : {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Écrit `bytes` dans `path` (enregistrement sans boîte de dialogue).
 #[tauri::command]
 async fn write_file(app: AppHandle, path: String, bytes: Vec<u8>) -> Result<(), String> {
@@ -301,8 +327,8 @@ async fn write_file(app: AppHandle, path: String, bytes: Vec<u8>) -> Result<(), 
 
 /// Lit un fichier (datasheet locale pour la visionneuse interne…).
 #[tauri::command]
-async fn read_file(path: String) -> Result<Vec<u8>, String> {
-    std::fs::read(&path).map_err(|e| format!("{path} : {e}"))
+async fn read_file(app: AppHandle, path: String) -> Result<Vec<u8>, String> {
+    read_steps(app, path.into()).await
 }
 
 /// Interroge l'adresse de mise à jour (fichier version.json sur le site ou GitHub).
@@ -326,10 +352,10 @@ struct OpenedFile {
 
 /// Choisit et lit un fichier (.bin, .hex…). Titre et filtres viennent de l'interface, déjà traduits.
 #[tauri::command]
-async fn open_file(state: State<'_, AppState>, title: String, filters: Vec<(String, Vec<String>)>) -> Result<Option<OpenedFile>, String> {
+async fn open_file(app: AppHandle, state: State<'_, AppState>, title: String, filters: Vec<(String, Vec<String>)>) -> Result<Option<OpenedFile>, String> {
     let dlg = filters.iter().fold(rfd::FileDialog::new().set_title(title).set_directory(&state.paths.documents), |d, (l, e)| d.add_filter(l, e));
     let Some(path) = dlg.pick_file() else { return Ok(None) };
-    let bytes = std::fs::read(&path).map_err(|e| format!("{} : {e}", path.display()))?;
+    let bytes = read_steps(app, path.clone()).await?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     Ok(Some(OpenedFile { name, path: path.display().to_string(), bytes }))
 }
@@ -462,7 +488,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{read_languages, write_blocks};
+    use super::{read_blocks, read_languages, write_blocks};
 
     #[test]
     fn langues_ajoutees_a_cote_de_l_appli() {
@@ -480,6 +506,21 @@ mod tests {
         let l = read_languages(&[user, app, base.join("absent")]);
         assert_eq!(l.iter().map(|(c, v)| (c.as_str(), v["name"].as_str().unwrap())).collect::<Vec<_>>(), [("de", "Deutsch"), ("es", "Español")]);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn ouvre_tout_et_avance_jusqu_au_bout() {
+        let p = std::env::temp_dir().join(format!("gc-ouverture-{}.bin", std::process::id()));
+        let data: Vec<u8> = (0..150_000u32).map(|i| i as u8).collect();
+        std::fs::write(&p, &data).unwrap();
+        let mut steps = Vec::new();
+        assert_eq!(read_blocks(&p, |f| steps.push(f)).unwrap(), data);
+        assert_eq!((steps.len(), steps[0], steps[3]), (4, 0.0, 1.0));
+        assert!(steps.windows(2).all(|w| w[0] < w[1]));
+        std::fs::write(&p, []).unwrap();
+        assert!(read_blocks(&p, |_| {}).unwrap().is_empty());
+        std::fs::remove_file(&p).unwrap();
+        assert!(read_blocks(&p, |_| {}).is_err());
     }
 
     #[test]

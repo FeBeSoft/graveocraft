@@ -2,6 +2,11 @@
  "_doc": "GravéoCraft - English. Keys are the French texts of the interface, values their translation. {0}, {1}… are variable parts. A missing text stays in French.",
  "strings": {
   "Enregistrement": "Saving",
+  "Ouverture": "Opening",
+  "tampon": "buffer",
+  "Ouverture…": "Opening…",
+  "Fichier ouvert": "File opened",
+  "Échec de l'ouverture": "Opening failed",
   "Enregistrement…": "Saving…",
   "Fichier enregistré": "File saved",
   "Échec de l'enregistrement": "Save failed",

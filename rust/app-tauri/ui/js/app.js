@@ -209,7 +209,7 @@ function renderZif() {
     wrap.style.zoom = 1; const h = wrap.offsetHeight, w = wrap.offsetWidth, free = host.clientHeight - host.scrollHeight;
     const z = Math.max(0.5, Math.min(1.35, (h + free - 6) / h, (host.clientWidth - 8) / w));
     cur = Math.abs(z - cur) > 0.02 ? z : cur; wrap.style.zoom = cur; requestAnimationFrame(() => { busy = false; }); };
-  new ResizeObserver(fit).observe(host); addEventListener('resize', fit);
+  const ro = new ResizeObserver(fit); [host, zone.querySelector('.zifnote'), $('flegend')].forEach(x => ro.observe(x)); addEventListener('resize', fit);
 })();
 const tip = $('tip');
 document.querySelectorAll('.slot').forEach(s => {
@@ -584,22 +584,20 @@ const confirmOp = async (title, message, ok = 'Continuer') => !A().confirm || (a
 const IMG_EXT = 'gci';   // image GravéoCraft (.gcimg accepté à l'ouverture, ancien nom)
 const isImg = n => /\.(gci|gcimg)$/i.test(n);
 const OPEN_FILTERS = [['Images mémoire et projets', ['gci', 'gcp', 'bin', 'hex', 'ihx', 'rom', 'eep', 'gcimg']], ['Image GravéoCraft (.gci)', ['gci', 'gcimg']], ['Projet GravéoCraft (.gcp)', ['gcp']], ['Configuration (.json)', ['json']], ['Tous les fichiers', ['*']]];
-const openFile = title => invoke('open_file', { title: tr(title), filters: OPEN_FILTERS.map(([l, e]) => [tr(l), e]) });
+/** Note un refus d'ouverture au journal et le rend, pour l'afficher dans la fenêtre d'ouverture. */
+const refuse = (kind, msg) => { log(kind, msg); return msg; };
 const SAVE_LABELS = { log: 'Journal', hex: 'Intel HEX', gci: 'Image GravéoCraft', gcp: 'Projet GravéoCraft', txt: 'Texte', json: 'Configuration' };
 async function cmdOpen() {
-  const f = await openFile('Ouvrir un fichier, une image ou un projet').catch(e => log('err', e)); if (!f) return;
-  const bytes = Uint8Array.from(f.bytes);
-  if (/\.gcp$/i.test(f.name)) return openProject(f.path, bytes);
-  await loadIntoBuffer(f.name, f.path, bytes);
+  await openWith('Ouvrir un fichier, une image ou un projet', (f, bytes) => /\.gcp$/i.test(f.name) ? openProject(f.path, bytes) : loadIntoBuffer(f.name, f.path, bytes));
 }
-/** Charge un .bin / .hex / .gci dans le tampon (annulable). */
+/** Charge un .bin / .hex / .gci dans le tampon (annulable) ; rend le motif en cas de refus. */
 async function loadIntoBuffer(name, path, bytes) {
   if (isImg(name)) {
-    let img; try { img = GCFile.parseImage(new TextDecoder().decode(bytes)); } catch (e) { return log('err', `${name} : image GravéoCraft illisible (${e.message || e})`); }
+    let img; try { img = GCFile.parseImage(new TextDecoder().decode(bytes)); } catch (e) { return refuse('err', `${name} : image GravéoCraft illisible (${e.message || e})`); }
     const c = S.byKey.get(img.meta.chip?.key);
     if (c && c !== S.chip) pickChip(c);
     else if (!c) log('warn', `Puce ${img.meta.chip?.name || '?'} inconnue du pilote ${S.drv.name} : image chargée dans la puce actuelle`);
-    if (!S.size) return log('warn', 'Choisis d\'abord une puce : sa taille dimensionne le tampon.');
+    if (!S.size) return refuse('warn', 'Choisis d\'abord une puce : sa taille dimensionne le tampon.');
     const d = new Uint8Array(S.size).fill(0xff); d.set(img.data.slice(0, S.size));
     change(0, d, `ouverture de ${name}`);
     S.bufName = name; S.bufPath = path; S.bufKind = IMG_EXT; S.modified = false; S.cmp = null;
@@ -609,7 +607,7 @@ async function loadIntoBuffer(name, path, bytes) {
     if (img.meta.notes) log('info', 'Notes : ' + img.meta.notes);
     return renderAll();
   }
-  if (!S.size) return log('warn', 'Choisis d\'abord une puce : sa taille dimensionne le tampon.');
+  if (!S.size) return refuse('warn', 'Choisis d\'abord une puce : sa taille dimensionne le tampon.');
   const r = GCFile.loadImage(name, bytes, S.size);
   change(0, r.data, `ouverture de ${name}`);
   S.bufName = name; S.bufPath = path; S.bufKind = /\.(hex|ihx)$/i.test(name) ? 'hex' : 'bin'; S.modified = false; S.cmp = null;
@@ -668,23 +666,25 @@ async function saveProject(as) {
   log('ok', `Projet enregistré : ${path}${p.file ? '' : ' (données du tampon incluses, pas de fichier source)'}`); renderTitle();
 }
 async function openProject(path, bytes) {
-  let p; try { p = GCFile.parseProject(new TextDecoder().decode(bytes)); } catch (e) { return log('err', `Projet illisible : ${e.message || e}`); }
+  let p; try { p = GCFile.parseProject(new TextDecoder().decode(bytes)); } catch (e) { return refuse('err', `Projet illisible : ${e.message || e}`); }
   if (p.driver && p.driver !== S.drv?.id) log('warn', `Projet prévu pour le pilote ${p.driver}, ouvert avec ${S.drv?.name}`);
-  const c = S.byKey.get(p.chip?.key); if (!c) return log('err', `Puce ${p.chip?.name || '?'} du projet inconnue du pilote ${S.drv?.name}`);
+  const c = S.byKey.get(p.chip?.key); if (!c) return refuse('err', `Puce ${p.chip?.name || '?'} du projet inconnue du pilote ${S.drv?.name}`);
   pickChip(c, true);
   Object.assign(A(), p.options || {}); if (p.serial) A().serial = { ...DEFAULTS.app.serial, ...p.serial }; if (p.driverSettings) { Object.assign(drvSet(), p.driverSettings); if (S.conn) await call({ op: 'configure', values: drvSet() }).catch(e => log('err', e)); }
   saveSettings(); applyView();
   S.proj = { path, name: path.split(/[\\/]/).pop().replace(/\.gcp$/i, ''), notes: p.notes || '' };
+  let bad = null;
   if (p.file) {
     const dir = path.replace(/[\\/][^\\/]*$/, ''), tries = [p.file.path, dir + '\\' + p.file.name];
     let ok = false;
-    for (const t of tries) { try { const b = Uint8Array.from(await invoke('read_file', { path: t })); await loadIntoBuffer(p.file.name, t, b); ok = true; break; } catch (e) { /* essai suivant */ } }
-    if (!ok) log('err', `Fichier du projet introuvable : ${p.file.path}`);
+    for (const t of tries) { try { const b = Uint8Array.from(await invoke('read_file', { path: t })); bad = await loadIntoBuffer(p.file.name, t, b); ok = true; break; } catch (e) { /* essai suivant */ } }
+    if (!ok) bad = refuse('err', `Fichier du projet introuvable : ${p.file.path}`);
   } else if (p.bytes) { const d = new Uint8Array(S.size).fill(0xff); d.set(p.bytes.slice(0, S.size)); change(0, d, 'ouverture du projet'); S.bufName = ''; S.bufPath = null; S.modified = false; }
   S.marks = Array.isArray(p.marks) ? p.marks : [];
   S.tpl = p.template ? (S.boot.library.templates || []).find(t => t.id === p.template.id) || null : null; S.tplOn = !!p.template?.on;
   log('ok', `Projet ${S.proj.name} ouvert : ${c.name}${p.file ? ' · ' + p.file.name : ''}${S.marks.length ? ` · ${S.marks.length} signet(s)` : ''}`);
   renderTitle(); renderAll();
+  return bad;
 }
 function closeProject() { if (!S.proj) return; log('info', `Projet ${S.proj.name} fermé`); S.proj = null; renderTitle(); }
 /** Barre de titre de Windows : « fichier - puce - GravéoCraft v0.1.0 bêta AAAAMMJJ ». */
@@ -698,12 +698,13 @@ function renderTitle() {
 
 async function cmdCompareFile() {
   if (!S.size) return;
-  const f = await openFile('Comparer le tampon avec un fichier').catch(e => log('err', e)); if (!f) return;
-  let data; if (isImg(f.name)) { const img = GCFile.parseImage(new TextDecoder().decode(Uint8Array.from(f.bytes))); data = new Uint8Array(S.size).fill(0xff); data.set(img.data.slice(0, S.size)); }
-  else data = GCFile.loadImage(f.name, Uint8Array.from(f.bytes), S.size).data;
-  S.cmp = { kind: 'file', a: S.buf, b: data, labelA: S.bufName || 'tampon', labelB: f.name, diffs: diffList(S.buf, data) };
-  log(S.cmp.diffs.length ? 'warn' : 'ok', S.cmp.diffs.length ? `Comparaison avec ${f.name} : ${S.cmp.diffs.length} différence(s)` : `Tampon identique à ${f.name} ✓`);
-  openWnd('wCmp'); renderAll();
+  await openWith('Comparer le tampon avec un fichier', (f, bytes) => {
+    let data; if (isImg(f.name)) { const img = GCFile.parseImage(new TextDecoder().decode(bytes)); data = new Uint8Array(S.size).fill(0xff); data.set(img.data.slice(0, S.size)); }
+    else data = GCFile.loadImage(f.name, bytes, S.size).data;
+    S.cmp = { kind: 'file', a: S.buf, b: data, labelA: S.bufName || tr('tampon'), labelB: f.name, diffs: diffList(S.buf, data) };
+    log(S.cmp.diffs.length ? 'warn' : 'ok', S.cmp.diffs.length ? `Comparaison avec ${f.name} : ${S.cmp.diffs.length} différence(s)` : `Tampon identique à ${f.name} ✓`);
+    openWnd('wCmp'); renderAll();
+  });
 }
 async function cmdFill() {
   if (!S.size || S.busy) return;
@@ -835,7 +836,7 @@ function renderCmp() {
   fillPageSel($('cSel'), n, cPage); $('cTot').textContent = '/ ' + n;
   $('cmpFix').style.display = !c.live && c.kind === 'chip' && nd && S.chip?.ops.includes('write') ? '' : 'none';
   $('cmpFix').textContent = `Reprogrammer ${nd > 1 ? 'les ' + nd + ' octets' : "l'octet"} différent${nd > 1 ? 's' : ''}`;
-  $('diffs').innerHTML = '<div class="dh"><span>Adresse</span><span>Source</span><span>' + (c.kind === 'chip' ? 'Puce' : 'Fichier') + '</span></div>' +
+  $('diffs').innerHTML = `<div class="dh"><span>${tr('Adresse')}</span><span>Source</span><span>${tr(c.kind === 'chip' ? 'Puce' : 'Fichier')}</span></div>` +
     c.diffs.slice(0, 2000).map((a, k) => `<div class="dr${k === di ? ' on' : ''}" data-d="${k}"><span>${h4(a)}</span><span>${h2(c.a[a])}</span><span>${h2(c.b[a])}</span></div>`).join('') +
     (nd > 2000 ? `<div class="dr"><span></span><span>…</span><span>${nd - 2000} de plus</span></div>` : '');
 }
@@ -888,33 +889,55 @@ listen('gc-log', e => log(e.payload.kind, e.payload.text));
 $('jobCancel').onclick = () => { $('jobCancel').disabled = true; invoke('cancel'); log('warn', 'Annulation demandée…'); };
 $('sbJob').onclick = () => openWnd('wJob');
 
-/* ===================== fenêtre d'enregistrement ===================== */
-const SAVE_CLOSE = 5;   // secondes avant la fermeture automatique
-const sav = { on: false, timer: null, left: 0 };
-function saveShow(kind, state, path, f) {
+/* ===================== fenêtre d'ouverture et d'enregistrement ===================== */
+const FILE_CLOSE = 5;   // secondes avant la fermeture automatique
+const sav = { on: '', timer: null, left: 0 };   // on : 'open' ou 'save' pendant l'opération
+function fileShow(kind, state, path, f) {
   const w = $('wSave');
   if (!w.classList.contains('open')) openWnd('wSave');
   w.classList.remove('run', 'ok', 'bad'); w.classList.add(kind);
+  if (kind !== 'run') w.style.zIndex = 76;   // devant la comparaison qui vient de s'ouvrir
   $('savDot').className = 'dot' + (kind === 'ok' ? ' on' : kind === 'bad' ? ' bad' : '');
   $('savState').textContent = state; $('savPath').textContent = path;
   $('savBar').style.width = $('savPct').textContent = Math.round(f * 100) + '%';
 }
-function saveCount() {
+function fileCount() {
   if (!$('wSave').classList.contains('open')) return clearInterval(sav.timer);   // déjà fermée à la main
   if (sav.left <= 0) { clearInterval(sav.timer); closeWnd('wSave'); return; }
   $('savClose').textContent = `Fermer (${sav.left--} s)`;
 }
-listen('gc-save', e => sav.on && saveShow('run', 'Enregistrement…', e.payload.path, e.payload.done));
+function fileStart(what) {
+  clearInterval(sav.timer); closeWnd('wSave'); $('savClose').textContent = 'Fermer'; sav.on = what;
+  $('savTitle').textContent = what === 'open' ? 'Ouverture' : 'Enregistrement';
+}
+function fileDone(state, path, size) {
+  sav.on = ''; fileShow('ok', state, `${path} · ${size.toLocaleString('fr-FR')} octets`, 1);
+  sav.left = FILE_CLOSE; fileCount(); sav.timer = setInterval(fileCount, 1000);
+}
+function fileFail(state, e) { sav.on = ''; fileShow('bad', state, String(e?.message || e), 0); }   // reste ouverte
+listen('gc-save', e => sav.on === 'save' && fileShow('run', 'Enregistrement…', e.payload.path, e.payload.done));
+listen('gc-open', e => sav.on === 'open' && fileShow('run', 'Ouverture…', e.payload.path, e.payload.done));
 /** Enregistre par `save_file` (choix du fichier) ou `write_file` (chemin connu) ; rend le chemin, ou null si annulé. */
 async function saveOut(cmd, args) {
-  clearInterval(sav.timer); closeWnd('wSave'); $('savClose').textContent = 'Fermer'; sav.on = true;
+  fileStart('save');
   try {
     const r = await invoke(cmd, cmd === 'save_file' ? { ...args, label: tr(SAVE_LABELS[args.kind] || 'Binaire') } : args), path = cmd === 'save_file' ? r : args.path;
-    sav.on = false; if (!path) return null;
-    saveShow('ok', 'Fichier enregistré', `${path} · ${args.bytes.length.toLocaleString('fr-FR')} octets`, 1);
-    sav.left = SAVE_CLOSE; saveCount(); sav.timer = setInterval(saveCount, 1000);
+    if (!path) { sav.on = ''; return null; }
+    fileDone('Fichier enregistré', path, args.bytes.length);
     return path;
-  } catch (e) { sav.on = false; saveShow('bad', "Échec de l'enregistrement", String(e?.message || e), 0); throw e; }   // reste ouverte
+  } catch (e) { fileFail("Échec de l'enregistrement", e); throw e; }
+}
+/** Choisit un fichier, le lit puis le confie à `use(fichier, octets)`, qui rend un motif s'il le refuse. Rend le fichier, ou null (annulé, refusé, illisible). */
+async function openWith(title, use) {
+  fileStart('open');
+  try {
+    const f = await invoke('open_file', { title: tr(title), filters: OPEN_FILTERS.map(([l, e]) => [tr(l), e]) });
+    if (!f) { sav.on = ''; return null; }
+    const bad = await use(f, Uint8Array.from(f.bytes));
+    if (bad) { fileFail("Échec de l'ouverture", bad); return null; }
+    fileDone('Fichier ouvert', f.path, f.bytes.length);
+    return f;
+  } catch (e) { log('err', e?.message || e); fileFail("Échec de l'ouverture", e); return null; }
 }
 
 function updateButtons() {
@@ -946,7 +969,7 @@ async function readChip(target, label, lo, hi, live = false) {
   S.live = { target, data, known };
   let last = 0;
   if (live) {   // vérification : la fenêtre de comparaison se remplit pendant la relecture
-    S.cmp = { kind: 'chip', live: true, a: S.buf, b: data, known, labelA: S.bufName || 'tampon', labelB: `${S.chip.name} · relecture en cours`, diffs: [] };
+    S.cmp = { kind: 'chip', live: true, a: S.buf, b: data, known, labelA: S.bufName || tr('tampon'), labelB: `${S.chip.name} · relecture en cours`, diffs: [] };
     job.liveAct = true; jobAction('Comparaison en direct', '', () => openWnd('wCmp'));
   }
   dataFn = (off, bytes) => { const n = Math.min(bytes.length, size - off); data.set(bytes.slice(0, n), off); for (let p = off >> 9; p <= (off + n - 1) >> 9; p++) known[p] = 1;
@@ -968,7 +991,7 @@ async function readChip(target, label, lo, hi, live = false) {
 let cFollow = true;   // la fenêtre suit la relecture tant que l'utilisateur ne change pas de page
 function finishCompare(back, steps, i) {
   S.lastRead = back.slice(); cFollow = true;
-  S.cmp = { kind: 'chip', a: S.buf, b: back, labelA: S.bufName || 'tampon', labelB: `${S.chip.name} · ${new Date().toLocaleTimeString('fr-FR')}`, diffs: diffList(S.buf, back) };
+  S.cmp = { kind: 'chip', a: S.buf, b: back, labelA: S.bufName || tr('tampon'), labelB: `${S.chip.name} · ${new Date().toLocaleTimeString('fr-FR')}`, diffs: diffList(S.buf, back) };
   const n = S.cmp.diffs.length;
   if (n) {
     const f = S.cmp.diffs[0]; stepUpdate(i, 'fail');
@@ -1438,9 +1461,10 @@ $('obody').onclick = async e => {
   if (e.target.closest('#copyLog50')) { navigator.clipboard.writeText(S.log.slice(-50).map(([t, k, m]) => `${t} ${k.toUpperCase()} ${tr(m)}`).join('\r\n')).catch(() => {}); log('info', 'Journal copié'); return; }
   if (e.target.closest('#cfgExport')) { const p = await saveOut('save_file', { name: 'graveocraft-configuration.json', bytes: Array.from(new TextEncoder().encode(JSON.stringify(S.settings, null, 2))), kind: 'json' }).catch(er => log('err', er)); if (p) log('ok', 'Configuration exportée : ' + p); return; }
   if (e.target.closest('#cfgImport')) {
-    const f = await openFile('Importer une configuration GravéoCraft').catch(er => log('err', er)); if (!f) return;
-    try { const cfg = JSON.parse(new TextDecoder().decode(Uint8Array.from(f.bytes))); S.settings = merge(structuredClone(DEFAULTS), cfg); await invoke('save_settings', { settings: S.settings }); location.reload(); }
-    catch (er) { log('err', 'Configuration illisible : ' + er); } return;
+    await openWith('Importer une configuration GravéoCraft', async (f, bytes) => {
+      try { const cfg = JSON.parse(new TextDecoder().decode(bytes)); S.settings = merge(structuredClone(DEFAULTS), cfg); await invoke('save_settings', { settings: S.settings }); location.reload(); }
+      catch (er) { return refuse('err', 'Configuration illisible : ' + er); }
+    }); return;
   }
   const t = e.target.closest('.tog'); if (t) { oDirty = true; t.classList.toggle('on'); optTarget()[t.dataset.k] = t.classList.contains('on'); } const p = e.target.closest('[data-path]'); if (p) invoke('open_path', { target: p.dataset.path }); };
 $('obody').onchange = e => { const el = e.target; oDirty = true;

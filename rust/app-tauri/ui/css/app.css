@@ -287,10 +287,9 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 .ic .lab .small { font-size:10px; color:#9B9BA0; font-weight:500; font-family:var(--mono); white-space:nowrap; }
 .ziftip { white-space:nowrap; position:fixed; z-index:90; padding:6px 9px; border-radius:7px; background:#0B0D10; color:#E7E9EC; border:1px solid #2C313A; font-size:11.5px; pointer-events:none; box-shadow:var(--shadow); display:none; }
 .zifzone { position:relative; }
-.zifnote { position:absolute; left:0; right:0; top:44px; z-index:5; display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:8px; border:1px solid var(--line2);
-  background:color-mix(in srgb, var(--panel) 90%, var(--warn)); color:var(--ink2); font-size:12.5px; box-shadow:var(--shadow);
-  opacity:0; transform:translateY(-6px); pointer-events:none; transition:opacity .18s, transform .18s; }
-.zifzone:hover .zifnote { opacity:1; transform:none; }
+/* consigne de placement : sous le dessin, jamais par-dessus */
+.zifnote { display:flex; gap:9px; align-items:flex-start; margin-top:8px; padding:7px 10px; border-radius:8px; border:1px solid var(--line2);
+  background:color-mix(in srgb, var(--panel) 90%, var(--warn)); color:var(--ink2); font-size:12px; line-height:1.4; }
 .zifnote .i { width:20px; height:20px; border-radius:50%; background:var(--warn); color:#1A1300; display:grid; place-items:center; font-weight:800; font-size:12px; flex:none; }
 .zifnote b.k { font-family:var(--mono); padding:0 5px; border-radius:4px; background:var(--panel2); border:1px solid var(--line); }
 
@@ -415,7 +414,6 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 .lever .arm { width:6px; height:150px; background:linear-gradient(90deg, #48B888, #2A7A57); }
 .lever small { left:14px; top:2px; writing-mode:vertical-rl; }
 .lever.up { transform:rotate(90deg); }
-.zifnote { top:58px; }
 /* sélecteur de page */
 .pnav select { height:22px; border:0; outline:0; background:var(--panel2); border-radius:4px; font-family:var(--mono); font-size:12px; color:var(--ink); padding:0 2px; max-width:120px; }
 /* édition du tampon */
