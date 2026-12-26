@@ -34,7 +34,7 @@ L'interface est indépendante du matériel : chaque programmateur est géré par
 
 ## Télécharger / Download
 
-La bêta **0.1.0** du 27/12/2026 est dans les [Releases](https://github.com/FeBeSoft/graveocraft/releases) : un zip pour Windows 11 (64 bits), sans installation. Dézippez tout le dossier et lancez `GraveoCraft.exe`. L'exe est signé (certificat Certum au nom d'Emmanuel FIRRE), mais Windows peut encore afficher un avertissement au premier lancement, le temps que le logiciel soit connu.
+La bêta **0.1.1** du 27/12/2026 est dans les [Releases](https://github.com/FeBeSoft/graveocraft/releases) : un zip pour Windows 11 (64 bits), sans installation. Dézippez tout le dossier et lancez `GraveoCraft.exe`. L'exe est signé (certificat Certum au nom d'Emmanuel FIRRE), mais Windows peut encore afficher un avertissement au premier lancement, le temps que le logiciel soit connu.
 
 *Beta for Windows 11 64-bit, no installer, signed. Windows may still show a warning on first launch. Interface in French and English.*
 

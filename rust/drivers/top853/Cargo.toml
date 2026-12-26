@@ -1,6 +1,6 @@
 [package]
 name = "gc_driver_top853"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "GraveoCraft - pilote du programmateur TOP853"
 license = "GPL-3.0-or-later"

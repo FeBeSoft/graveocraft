@@ -1209,7 +1209,7 @@ dependencies = [
 
 [[package]]
 name = "gc_driver_top853"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gc-plugin-api",
  "serde_json",
@@ -1446,7 +1446,7 @@ dependencies = [
 
 [[package]]
 name = "graveocraft"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "gc-host",
@@ -4112,7 +4112,7 @@ checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
 
 [[package]]
 name = "top853-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serialport",
  "thiserror 2.0.21",

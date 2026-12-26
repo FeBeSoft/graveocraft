@@ -53,6 +53,6 @@ cargo build                                   # application + DLL dans target\de
 .\tools\dist.ps1                              # version optimisée assemblée dans ..\dist\GraveoCraft
 ```
 
-Les versions s'affichent en clair : `v0.1.0 bêta 20261227` pour l'appli (version Cargo, puis `STAGE` dans `src-tauri/src/main.rs`, à mettre à jour à chaque publication), `v0.1.0` pour un pilote.
+Les versions s'affichent en clair : `v0.1.1 bêta 20261227` pour l'appli (version Cargo, puis `STAGE` dans `src-tauri/src/main.rs`, à mettre à jour à chaque publication), `v0.1.1` pour un pilote.
 
 `node rust/tools/essai_ecriture.mjs` rejoue l'écriture différentielle sur une puce simulée, sans programmateur.
