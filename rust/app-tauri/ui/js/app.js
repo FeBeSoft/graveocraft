@@ -121,7 +121,7 @@ function renderLib() {
   $('track').style.transform = `translateX(${-level * 100}%)`;
   $('back').disabled = level === 0;
   const tog = hits ? `<span class="viewtog"><button data-sv="tree" class="${searchView === 'tree' ? 'on' : ''}">Arbre</button><button data-sv="list" class="${searchView === 'list' ? 'on' : ''}">Liste</button></span>` : '';
-  $('bc').innerHTML = (hits ? `<b>${hits.size} trouvée${hits.size > 1 ? 's' : ''}</b> · ` : '') + `<button data-lv="0">Bibliothèque</button>` + (level >= 1 ? ` › <button data-lv="1">${esc(curCat)}</button>` : '') + (level >= 2 ? ` › <b>${esc(curMaker)}</b>` : '') + tog;
+  $('bc').innerHTML = (hits && level === 0 ? `<b>${hits.size} trouvée${hits.size > 1 ? 's' : ''}</b> · ` : '') + `<button data-lv="0">Bibliothèque</button>` + (level >= 1 ? ` › <button data-lv="1">${esc(curCat)}</button>` : '') + (level >= 2 ? ` › <b>${esc(curMaker)}</b>` : '') + tog;
 }
 function renderFav() {
   $('track').style.transform = 'none';
@@ -199,13 +199,13 @@ function renderZif() {
   $('flegend').innerHTML = !ok ? '' : po && A().pinColors ? Object.keys(FN).filter(k => used.has(k)).map(k => `<span><i style="background:${FN[k][1]}"></i>${FN[k][0]}</span>`).join('')
     : `<span style="color:var(--dim)">Brochage de ${esc(shortName(c))} pas encore dans la bibliothèque : broches sans couleur.</span>`;
 }
-/** Le ZIF suit la place disponible (zoom 0,7 à 1,35). */
+/** Le ZIF suit la place disponible (zoom 0,5 à 1,35). */
 (() => {
   const wrap = document.querySelector('.zifwrap'), zone = document.querySelector('.zifzone'), host = zone?.parentElement; if (!host) return;
   let busy = false, cur = 1;
   const fit = () => { if (busy) return; busy = true;
     wrap.style.zoom = 1; const h = wrap.offsetHeight, w = wrap.offsetWidth, free = host.clientHeight - host.scrollHeight;
-    const z = Math.max(0.7, Math.min(1.35, (h + free - 6) / h, (host.clientWidth - 8) / w));
+    const z = Math.max(0.5, Math.min(1.35, (h + free - 6) / h, (host.clientWidth - 8) / w));
     cur = Math.abs(z - cur) > 0.02 ? z : cur; wrap.style.zoom = cur; requestAnimationFrame(() => { busy = false; }); };
   new ResizeObserver(fit).observe(host); addEventListener('resize', fit);
 })();
@@ -1200,12 +1200,15 @@ function openWnd(id) {
   if (id === 'wCmp') { if (!S.cmp) { closeWnd(id); return log('info', 'Rien à comparer : lance une vérification ou « Comparer » avec un fichier.'); } di = 0; cPage = S.cmp.diffs.length ? Math.floor(S.cmp.diffs[0] / PAGE) : 0; renderCmp(); }
   if (id === 'wLog') { renderLog(); const jt = $('jtable'); jt.scrollTop = jt.scrollHeight; }
 }
+/** Une fenêtre flottante garde toujours sa barre de titre dans l'appli, même quand on la rétrécit. */
+const keepIn = w => { w.style.left = Math.max(0, Math.min(w.offsetLeft, innerWidth - w.offsetWidth)) + 'px'; w.style.top = Math.max(0, Math.min(w.offsetTop, innerHeight - w.offsetHeight)) + 'px'; };
+addEventListener('resize', () => document.querySelectorAll('.wnd.open').forEach(keepIn));
 const closeWnd = id => $(id).classList.remove('open');
 document.addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) openWnd(o.dataset.open); const c = e.target.closest('[data-close]'); if (c) closeWnd(c.closest('.wnd').id); });
 document.querySelectorAll('.wnd').forEach(w => {
   w.addEventListener('mousedown', () => { document.querySelectorAll('.wnd').forEach(x => x.style.zIndex = 70); w.style.zIndex = 75; });
   w.querySelector('.wt').addEventListener('mousedown', e => { if (e.target.closest('button')) return; const sx = e.clientX - w.offsetLeft, sy = e.clientY - w.offsetTop;
-    const mv = ev => { w.style.left = ev.clientX - sx + 'px'; w.style.top = Math.max(0, ev.clientY - sy) + 'px'; };
+    const mv = ev => { w.style.left = Math.max(80 - w.offsetWidth, Math.min(ev.clientX - sx, innerWidth - 80)) + 'px'; w.style.top = Math.max(0, Math.min(ev.clientY - sy, innerHeight - 40)) + 'px'; };
     const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); });
 });
 
