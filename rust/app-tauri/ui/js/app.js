@@ -27,7 +27,7 @@ const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String
 /* ===================== état ===================== */
 const DEFAULTS = {
   theme: 'dark', driver: null,
-  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, report: true, confirm: true, ascii: true, pinColors: true, zifNums: true, logMax: 5000, autoConnect: true, updateAuto: false, updateSrc: '', dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
+  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, report: true, confirm: true, ascii: true, pinColors: true, zifNums: true, logMax: 5000, autoConnect: true, updateAuto: false, dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
     serial: { addr: 0, len: 2, fmt: 'le', start: 1, step: 1, next: 1, detect: false } },
   drivers: {}, favorites: {}, recents: {}, lastChip: {}, rapports: {},
 };
@@ -1371,7 +1371,7 @@ const tog = (k, l, d) => ({ t: 'bool', k, l, d }), num = (k, l, d, u, min, max) 
 const OPT = {
   general: { g: 'Application', n: 'Général', i: 'i-gear', d: "Comportement général de l'application.", tabs: {
     'Interface': [{ t: 'theme', l: 'Thème', d: "Aussi accessible par le bouton soleil, à droite de la barre d'icônes." }, tog('autoConnect', 'Se connecter au programmateur au démarrage', 'Si un programmateur est branché.'), { t: 'sel', k: 'lang', l: 'Langue', d: "Prise en compte tout de suite. On peut ajouter une langue : un fichier .json dans le dossier langues, à côté de l'application.", choices: LANGS }],
-    'Mises à jour': [{ t: 'text', k: 'updateSrc', l: 'Fichier version.json', d: 'Adresse web ou chemin local (dossier partagé, clé USB). Vide : pas de vérification, les mises à jour se font à la main.' }, tog('updateAuto', 'Vérifier au démarrage', 'Seulement si un fichier version.json est indiqué.')],
+    ...(window.GC_ABOUT?.updateUrl && { 'Mises à jour': [tog('updateAuto', 'Vérifier au démarrage', 'Lit un petit fichier de version sur le site.')] }),
   } },
   ops: { g: 'Application', n: 'Opérations', i: 'i-write', d: 'Lecture, écriture et vérification.', tabs: {
     'Écriture': [tog('verify', 'Vérifier après écriture', 'Relit la puce et compare avec le tampon.'), tog('onlyDiff', "N'écrire que les octets modifiés", "Quand la puce a déjà été lue : elle est relue juste avant l'écriture, puis seules les différences sont écrites."), num('wait', "Temps d'écriture par octet", 'Valeur de TopWin6 : 10 ms.', 'ms', 1, 50)],
@@ -1462,12 +1462,12 @@ const richText = s => esc(s).replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, (_, l,
 const crateVer = n => (COM.versions || []).find(v => v[0] === n)?.[1] || '';
 const copyBtn = () => '<button class="ghost" id="copyAbout"><svg class="ico" style="width:13px"><use href="#i-copy"/></svg>Copier les informations de version</button>';
 function aboutPart(part) {
-  const b = S.boot, name = esc(AB.nom), link = (label, i, url, tip) => `<button class="ablink" data-url="${esc(url)}" title="${esc(tip || url)}"><svg class="ico"><use href="#${i}"/></svg>${esc(label)}</button>`;
+  const b = S.boot, name = esc(AB.nom), link = (label, i, url, tip) => `<button class="ablink" data-url="${esc(url)}" title="${esc(label)} : ${esc(tip || url.replace(/^https?:\/\/(www\.)?|\/$/g, ''))}" aria-label="${esc(label)}"><svg class="ico"><use href="#${i}"/></svg></button>`, mail = 'mailto:' + AB.contact + '?subject=' + encodeURIComponent(AB.nom);
   if (part === 'soft') {
     const com = Object.fromEntries(COM.liens || []), able = S.devices.filter(d => d.ops?.length).length;
     return `<div class="absoft"><img src="img/icon-192.png" alt="">
       <div><div class="abhead"><h2>${name}</h2><span class="abpill">${appVer()}</span><span class="grow"></span>
-        ${link('Contact', 'i-mail', 'mailto:' + AB.contact, AB.contact)}${link('Site', 'i-web', AB.site)}${com.Facebook ? link('Facebook', 'i-people', com.Facebook) : ''}${com.Patreon ? link('Patreon', 'i-heart', com.Patreon) : ''}${link('GitHub', 'i-code', AB.github)}</div>
+        <span class="ablinks">${link('Contact', 'i-mail', mail, AB.contact)}${link('Site', 'i-web', AB.site)}${com.Facebook ? link('Facebook', 'i-people', com.Facebook) : ''}${com.Patreon ? link('Patreon', 'i-heart', com.Patreon) : ''}${link('GitHub', 'i-code', AB.github)}</span></div>
       <dl class="kv"><dt>Auteur</dt><dd>${esc(AB.author)}</dd><dt>Droits</dt><dd>${esc(AB.copyright)}</dd><dt>Licence</dt><dd>${esc(AB.license)}</dd>
         <dt>RGPD</dt><dd title="Déclaration RGPD FeBe : version ${esc(COM.rgpdVersion)}">${esc(COM.rgpdReference)}</dd><dt>Bibliothèque</dt><dd>Tauri ${esc(crateVer('tauri'))}</dd></dl></div></div>
     <b class="abacc">${esc(AB.accroche)}</b>
@@ -1485,7 +1485,7 @@ function aboutPart(part) {
       <h3>Pilotes de programmateurs</h3><div class="abbadges">${b.drivers.map(d => badge(d.name, V(d.version))).join('') || 'aucun'}</div>
       <h3>Versions des sources utilisées</h3><div class="abbadges">${(COM.versions || []).map(([n, v]) => badge(n, v)).join('')}</div><p style="color:var(--muted)">Lues dans Cargo.lock à la compilation.</p></div>`;
   }
-  if (part === 'contact') return `<div class="abscroll"><div class="upd">${esc(AB.texteContact)}</div><div class="abbtns"><button class="prim" data-url="mailto:${AB.contact}"><svg class="ico" style="width:14px"><use href="#i-mail"/></svg>${AB.contact}</button><button class="ghost" data-url="mailto:${AB.contactFebe}"><svg class="ico" style="width:13px"><use href="#i-mail"/></svg>${AB.contactFebe}</button></div>
+  if (part === 'contact') return `<div class="abscroll"><div class="upd">${esc(AB.texteContact)}</div><div class="abbtns"><button class="prim" data-url="${mail}"><svg class="ico" style="width:14px"><use href="#i-mail"/></svg>${AB.contact}</button><button class="ghost" data-url="mailto:${AB.contactFebe}"><svg class="ico" style="width:13px"><use href="#i-mail"/></svg>${AB.contactFebe}</button></div>
     <div class="abbtns">${copyBtn()}<button class="ghost" id="copyLog50"><svg class="ico" style="width:13px"><use href="#i-copy"/></svg>Copier les 50 dernières lignes du journal</button></div></div>`;
   return '';
 }
@@ -1498,9 +1498,9 @@ function updateHtml(u) {
   for (const d of S.boot.drivers) { const r = u.data?.drivers?.[d.id]; if (r && newer(r.version, d.version)) lines.push(`<b style="color:var(--acc)">Pilote ${esc(d.name)} ${V(r.version)} disponible</b> - ${esc(r.notes || '')} ${r.url ? `<span class="lnk" data-url="${esc(r.url)}">télécharger</span>` : ''}`); }
   return lines.join('<br>') + `<div style="color:var(--dim);font-size:11.5px;margin-top:4px">vérifié à ${u.at}</div>`;
 }
-const updSrc = () => (A().updateSrc || AB.updateUrl || '').trim();
+const updSrc = () => AB.updateUrl;
 async function checkUpdate(manual) {
-  if (!updSrc()) { if (manual) log('info', 'Pas de source de mises à jour (Options › Général › Mises à jour)'); return; }
+  if (!updSrc()) { if (manual) log('info', AB.maj); return; }
   try { S.update = { data: await invoke('check_update', { url: updSrc() }), at: new Date().toLocaleTimeString('fr-FR') }; }
   catch (e) { S.update = { error: String(e), at: new Date().toLocaleTimeString('fr-FR') }; if (manual) log('warn', 'Mises à jour : ' + e); return; }
   const app = S.update.data?.app;
@@ -1600,7 +1600,7 @@ function renderSheet() {
   $('shBody').innerHTML = g ? `<dl class="kv">${g.rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${linkify(b)}</dd>`).join('')}</dl>`
     : `<dl class="kv"><dt>Pilote installé</dt><dd>${esc(S.drv.name)} ${V(S.drv.version)}</dd><dt>Fichier</dt><dd class="mono" style="font-size:11.5px">${esc(S.drv.path)}</dd>
         <dt>Firmware lu</dt><dd>${esc(S.ident?.version || (S.conn ? '-' : 'non connecté'))}</dd><dt>Configuration</dt><dd class="mono" style="font-size:11.5px">${esc(S.boot.paths.user + '\\drivers\\' + S.drv.id + '.json')}</dd></dl>
-       ${updSrc() ? `<div class="upd" id="shUpd">${updateHtml(S.update)}</div><div style="margin-top:10px"><button class="ghost" id="shUpdBtn"><svg class="ico" style="width:13px"><use href="#i-web"/></svg>Vérifier les mises à jour</button></div>` : '<div class="upd">Pas encore de site : un nouveau pilote se met à jour à la main, en remplaçant la DLL dans drivers\\.</div>'}
+       ${updSrc() ? `<div class="upd" id="shUpd">${updateHtml(S.update)}</div><div style="margin-top:10px"><button class="ghost" id="shUpdBtn"><svg class="ico" style="width:13px"><use href="#i-web"/></svg>Vérifier les mises à jour</button></div>` : '<div class="upd">Le pilote se met à jour avec GravéoCraft. Un pilote reçu à part se copie dans le dossier drivers\\.</div>'}
        <p style="color:var(--muted);margin-top:10px">Le firmware du ${esc(sh.model)} n'est pas mis à jour par GravéoCraft : il reste celui d'origine.</p>`;
   $('shConn').textContent = S.conn ? 'Déconnecter' : 'Se connecter';
   $('cfgProgL').textContent = `Configurer le ${sh.model}…`;

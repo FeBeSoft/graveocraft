@@ -10,7 +10,7 @@ window.GC_ABOUT = {
   contact: 'graveocraft@fe-be.fr',
   contactFebe: 'contact@fe-be.fr',
   github: 'https://github.com/FeBeSoft/graveocraft',
-  // vérification des mises à jour : vide tant que le site n'a pas de version.json (réglable dans Options › Général)
+  // vérification des mises à jour : vide tant que le site n'a pas de version.json, rien n'est alors vérifié ni proposé dans les options
   updateUrl: '',
 
   accroche: 'Un programmateur universel libre pour Windows 11, à commencer par le TOP853',
@@ -45,9 +45,9 @@ Composants tiers (licences compatibles avec la GPL-3) :
   // paragraphe propre à GravéoCraft, affiché après la déclaration commune
   rgpd: `GravéoCraft en particulier : il dialogue avec le programmateur uniquement par l'USB de votre ordinateur. Les contenus des puces, les projets et les réglages restent sur votre ordinateur.
 
-Après la programmation d'une puce pas encore testée, GravéoCraft propose un rapport (puce, résultat, versions du logiciel et de Windows, lignes du journal). Il s'affiche en entier, sans le contenu de la puce ni vos dossiers. Rien n'est envoyé automatiquement. Si vous cliquez sur Envoyer, ce rapport est transmis à FeBe par le site graveocraft.fe-be.fr, qui l'envoie par e-mail à l'auteur. Votre adresse IP n'est pas dans cet e-mail : le site en garde seulement une empreinte, renouvelée chaque jour, pour limiter les envois abusifs, et l'hébergeur (IONOS) la note dans ses journaux, comme pour toute visite. Vous pouvez aussi envoyer le rapport vous-même par e-mail. Votre adresse e-mail sert seulement à vous répondre. Cette proposition se désactive dans Options > Opérations > Rapport.
+Une seule fonction transmet quelque chose à FeBe, et seulement avec votre accord : le rapport de programmation. Après une puce pas encore testée, GravéoCraft le propose (puce, résultat, versions du logiciel, du programmateur et de Windows, lignes du journal, et le marquage ou la remarque que vous avez saisis). Il s'affiche en entier, sans le contenu de la puce ni vos dossiers. Rien n'est envoyé automatiquement. Si vous cliquez sur Envoyer, ce rapport est transmis à FeBe par le site graveocraft.fe-be.fr, qui l'envoie par e-mail à l'auteur. Votre adresse IP n'est pas dans cet e-mail : le site en garde seulement une empreinte, renouvelée chaque jour, pour limiter les envois abusifs, et l'hébergeur (IONOS) la note dans ses journaux, comme pour toute visite. Vous pouvez aussi envoyer le rapport vous-même par e-mail. Votre adresse e-mail sert alors seulement à vous répondre. GravéoCraft retient, sur votre ordinateur, les puces dont le rapport a été envoyé et celles que vous avez choisi d'ignorer, pour ne plus le proposer. La proposition se désactive et cette liste s'efface dans Options > Opérations > Rapport.
 
-La vérification des mises à jour n'a lieu que si vous indiquez un fichier version.json (Options > Général > Mises à jour). Elle peut se faire sans internet, depuis un dossier partagé ou une clé USB, et « Vérifier au démarrage » est désactivé par défaut.
+GravéoCraft ne vérifie pas les mises à jour : cette version ne se connecte jamais à internet sans un clic de votre part.
 
 La recherche d'une datasheet en ligne et les liens ne s'ouvrent que sur votre clic, dans votre navigateur.`,
 
