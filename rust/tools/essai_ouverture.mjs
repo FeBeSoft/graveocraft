@@ -1,35 +1,50 @@
-// Essai de la fenêtre d'ouverture (openWith, ui/js/app.js) sans l'appli :  node tools\essai_ouverture.mjs
+// Essai de la fenêtre d'ouverture et d'enregistrement (openWith, saveOut, ui/js/app.js) sans l'appli :  node tools\essai_ouverture.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const src = readFileSync(new URL('../app-tauri/ui/js/app.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const i = src.indexOf('const FILE_CLOSE ='), code = src.slice(i, src.indexOf('\nfunction updateButtons()', i));
 assert(i > 0, 'fenêtre de fichier absente');
 
-/** Fausse page : `lire` joue la commande open_file ; `tic` fait passer une seconde. */
+/** Fausse page : `lire` joue la commande demandée ; `avance` fait passer le temps (ms). */
 function monde(lire) {
-  const els = {}, ecoute = {}, m = { log: [], vus: [], tics: null };
+  const els = {}, ecoute = {}, mins = new Map(), m = { log: [], jauge: [] }; let n = 0;
   const $ = id => els[id] ??= { style: {}, textContent: '', className: '', c: new Set(), get classList() { const c = this.c; return { contains: x => c.has(x), add: x => c.add(x), remove: (...x) => x.forEach(k => c.delete(k)) }; } };
-  const invoke = async () => lire((path, done) => { ecoute['gc-open']({ payload: { path, done } }); m.vus.push([$('savState').textContent, $('savPct').textContent]); });
-  m.openWith = new Function('$', 'invoke', 'listen', 'openWnd', 'closeWnd', 'log', 'tr', 'OPEN_FILTERS', 'SAVE_LABELS', 'setInterval', 'clearInterval', code + '\nreturn openWith;')(
-    $, invoke, (n, f) => { ecoute[n] = f; }, id => $(id).c.add('open'), id => $(id).c.delete('open'), (k, t) => m.log.push([k, t]), x => x, [], {}, f => { m.tics = f; return 1; }, () => { m.tics = null; });
-  m.t = id => $(id).textContent; m.ouverte = () => $('wSave').c.has('open'); m.tic = () => m.tics?.();
+  const invoke = async cmd => lire((path, done) => ecoute[cmd === 'open_file' ? 'gc-open' : 'gc-save']({ payload: { path, done } }), m);
+  m.fermer = () => $('wSave').c.delete('open');
+  const f = new Function('$', 'invoke', 'listen', 'openWnd', 'closeWnd', 'log', 'tr', 'OPEN_FILTERS', 'SAVE_LABELS', 'setInterval', 'clearInterval', code + '\nreturn { openWith, saveOut };')(
+    $, invoke, (k, g) => { ecoute[k] = g; }, id => $(id).c.add('open'), id => $(id).c.delete('open'), (k, t) => m.log.push([k, t]), x => x, [], {}, (g, ms) => { mins.set(++n, { g, ms, reste: ms }); return n; }, k => mins.delete(k));
+  Object.assign(m, f); m.t = id => $(id).textContent; m.ouverte = () => $('wSave').c.has('open'); m.minuteries = () => mins.size;
+  m.avance = duree => { for (let t = 0; t < duree; t += 20) { for (const [k, x] of [...mins]) if (mins.has(k) && (x.reste -= 20) <= 0) { x.reste = x.ms; x.g(); } if (m.ouverte()) m.jauge.push(parseInt(m.t('savPct'))); } };
   return m;
 }
 const F = { name: 'a.bin', path: 'C:/a.bin', bytes: [1, 2, 3] };
 const lu = async pas => { pas(F.path, 0); pas(F.path, 0.5); pas(F.path, 1); return F; };
+/** La jauge a avancé par petits pas de 0 à 100, puis la fenêtre s'est fermée seule après 5 s. */
+function finit(m, titre, fin) {
+  assert(m.ouverte()); assert.equal(m.t('savTitle'), titre); assert.equal(m.t('savPct'), '0%'); assert.notEqual(m.t('savState'), fin);
+  m.avance(600); assert(m.jauge.at(-1) > 30 && m.jauge.at(-1) < 70, 'à mi-temps : ' + m.jauge.at(-1)); assert.notEqual(m.t('savState'), fin);
+  m.avance(700); assert.equal(m.t('savPct'), '100%'); assert.equal(m.t('savState'), fin); assert.equal(m.t('savClose'), 'Fermer (5 s)');
+  assert(m.jauge.every((v, k) => !k || (v >= m.jauge[k - 1] && v - m.jauge[k - 1] <= 5)), 'la jauge saute');
+  m.avance(4000); assert(m.ouverte()); assert.equal(m.t('savClose'), 'Fermer (1 s)'); m.avance(1100); assert(!m.ouverte()); assert.equal(m.minuteries(), 0);
+}
 const essais = {
-  async 'jauge, puis fermeture seule après 5 s'() {
-    const m = monde(lu); let recu; assert.equal(await m.openWith('t', (f, b) => { recu = [...b]; }), F);
-    assert.deepEqual(recu, F.bytes); assert.deepEqual(m.vus, [['Ouverture…', '0%'], ['Ouverture…', '50%'], ['Ouverture…', '100%']]);
-    assert.equal(m.t('savTitle'), 'Ouverture'); assert.equal(m.t('savState'), 'Fichier ouvert'); assert.equal(m.t('savClose'), 'Fermer (5 s)');
-    for (let k = 4; k > 0; k--) { m.tic(); assert.equal(m.t('savClose'), `Fermer (${k} s)`); }
-    m.tic(); assert(!m.ouverte()); assert.equal(m.tics, null);
+  async 'ouverture : la jauge avance, puis fermeture seule après 5 s'() {
+    const m = monde(lu); let recu; assert.equal(await m.openWith('t', (f, b) => { recu = [...b]; }), F); assert.deepEqual(recu, F.bytes); finit(m, 'Ouverture', 'Fichier ouvert');
   },
-  async 'choix annulé : aucune fenêtre'() { const m = monde(async () => null); assert.equal(await m.openWith('t', () => assert.fail()), null); assert(!m.ouverte()); },
-  async 'fichier refusé : la fenêtre reste avec le motif'() { const m = monde(lu); assert.equal(await m.openWith('t', () => 'Projet illisible'), null); assert(m.ouverte()); assert.equal(m.tics, null); assert.equal(m.t('savPath'), 'Projet illisible'); assert.equal(m.t('savClose'), 'Fermer'); },
+  async 'enregistrement : pareil, avec ou sans choix du fichier'() {
+    for (const [cmd, args] of [['save_file', { name: 'a', bytes: [1] }], ['write_file', { path: F.path, bytes: [1] }]]) { const m = monde(async pas => { await lu(pas); return F.path; }); assert.equal(await m.saveOut(cmd, args), F.path); finit(m, 'Enregistrement', 'Fichier enregistré'); }
+  },
+  async 'travail lent : fenêtre dès le début, jauge jamais en avance'() {
+    const m = monde(async (pas, m) => { pas(F.path, 0); assert(m.ouverte()); m.avance(3000); assert.equal(m.t('savPct'), '0%'); pas(F.path, 0.5); m.avance(3000); assert.equal(m.t('savPct'), '50%'); pas(F.path, 1); return F; });
+    await m.openWith('t', () => {}); m.avance(1000); assert.equal(m.t('savState'), 'Fichier ouvert');
+  },
+  async 'choix annulé : aucune fenêtre'() { const m = monde(async () => null); assert.equal(await m.openWith('t', () => assert.fail()), null); assert.equal(await m.saveOut('save_file', { bytes: [] }), null); m.avance(2000); assert(!m.ouverte()); },
+  async 'fermée pendant la jauge : elle ne revient pas'() { const m = monde(lu); await m.openWith('t', () => {}); m.avance(200); m.fermer(); m.avance(3000); assert(!m.ouverte()); assert.equal(m.minuteries(), 0); },
+  async 'fichier refusé : la fenêtre reste avec le motif'() { const m = monde(lu); assert.equal(await m.openWith('t', () => 'Projet illisible'), null); m.avance(9000); assert(m.ouverte()); assert.equal(m.t('savPath'), 'Projet illisible'); assert.equal(m.t('savClose'), 'Fermer'); },
   async 'lecture ratée ou contenu cassé : motif affiché et noté au journal'() {
-    for (const m of [monde(async () => { throw 'C:/a.bin : accès refusé'; }), monde(lu)]) { assert.equal(await m.openWith('t', () => { throw new Error('ligne 3'); }), null); assert(m.ouverte()); assert.equal(m.t('savState'), "Échec de l'ouverture"); assert.equal(m.log[0][0], 'err'); assert.equal(m.log[0][1], m.t('savPath')); }
+    for (const m of [monde(async () => { throw 'C:/a.bin : accès refusé'; }), monde(lu)]) { assert.equal(await m.openWith('t', () => { throw new Error('ligne 3'); }), null); m.avance(9000); assert(m.ouverte()); assert.equal(m.t('savState'), "Échec de l'ouverture"); assert.equal(m.log[0][0], 'err'); assert.equal(m.log[0][1], m.t('savPath')); }
   },
+  async 'deux fichiers de suite : la seconde fenêtre repart de zéro'() { const m = monde(lu); await m.openWith('t', () => {}); m.avance(500); await m.openWith('t', () => {}); m.jauge = []; finit(m, 'Ouverture', 'Fichier ouvert'); },
 };
 let rates = 0;
 for (const [nom, f] of Object.entries(essais)) try { await f(); console.log('ok   ' + nom); } catch (e) { rates++; console.log('RATE ' + nom + ' : ' + e.message); }

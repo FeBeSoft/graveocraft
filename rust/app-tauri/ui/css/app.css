@@ -89,6 +89,7 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 .job .act.bad { border-color:var(--errbg); color:var(--err); background:var(--errbg); }
 .bar { height:5px; border-radius:99px; background:var(--field); overflow:hidden; }
 .bar > i { display:block; height:100%; width:0; background:linear-gradient(90deg, var(--acc), #FF8A00); border-radius:99px; transition:width .12s linear; }
+#savBar { transition:none; }   /* avance déjà pas à pas */
 .job.ok .bar > i { background:var(--ok); } .job.bad .bar > i { background:var(--err); }
 .job .steps { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--dim); }
 .job .steps span.done { color:var(--ok); } .job .steps span.fail { color:var(--err); } .job .steps span.now { color:var(--acc); }
@@ -280,7 +281,8 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 .banner { display:flex; gap:10px; align-items:center; margin:12px 0 2px; padding:9px 12px; border-radius:8px; background:var(--accbg); color:var(--ink2); font-size:12.5px; }
 .ofoot { display:flex; gap:8px; padding:10px 16px; border-top:1px solid var(--line); background:var(--panel2); flex:none; }
 .ic { position:absolute; left:50%; width:96px; margin-left:-48px; border-radius:4px; background:linear-gradient(180deg, #2B2B2E, #121214); box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 6px 12px rgba(0,0,0,.5); display:grid; place-items:center; color:#EDEDED; transition:top .25s, height .25s; }
-.ic::before { content:""; position:absolute; top:-6px; left:50%; width:22px; height:12px; margin-left:-11px; border-radius:0 0 11px 11px; background:#0B0B0C; }
+/* encoche : creusée dans le haut du boîtier, on voit le support au travers */
+.ic::before { content:""; position:absolute; top:0; left:50%; width:20px; height:10px; margin-left:-10px; border-radius:0 0 10px 10px; background:#2F7C60; box-shadow:inset 0 -1px 0 rgba(255,255,255,.18), inset 0 2px 2px rgba(0,0,0,.35); }
 .ic .p1 { position:absolute; top:8px; left:8px; width:7px; height:7px; border-radius:50%; background:#EDEDED; }
 .ic .lab { display:flex; flex-direction:column; align-items:center; line-height:1.2; text-align:center; padding:0 6px; }
 .ic .lab .big { font-weight:700; font-size:15px; letter-spacing:.02em; }

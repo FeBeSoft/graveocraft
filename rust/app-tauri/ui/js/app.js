@@ -893,35 +893,49 @@ $('sbJob').onclick = () => openWnd('wJob');
 
 /* ===================== fenêtre d'ouverture et d'enregistrement ===================== */
 const FILE_CLOSE = 5;   // secondes avant la fermeture automatique
-const sav = { on: '', timer: null, left: 0 };   // on : 'open' ou 'save' pendant l'opération
-function fileShow(kind, state, path, f) {
+const FILE_GAUGE = 1200, FILE_TICK = 40;   // ms : durée minimale de la jauge, pour qu'on la voie avancer même sur un petit fichier
+const sav = { on: '', timer: null, left: 0, anim: null, shown: 0, goal: 0, end: null };   // on : 'open' ou 'save' pendant l'opération
+function fileShow(kind, state, path) {
   const w = $('wSave');
   if (!w.classList.contains('open')) openWnd('wSave');
-  w.classList.remove('run', 'ok', 'bad'); w.classList.add(kind);
-  if (kind !== 'run') w.style.zIndex = 76;   // devant la comparaison qui vient de s'ouvrir
+  w.classList.remove('run', 'ok', 'bad'); w.classList.add(kind); w.style.zIndex = 76;   // devant la comparaison qui vient de s'ouvrir
   $('savDot').className = 'dot' + (kind === 'ok' ? ' on' : kind === 'bad' ? ' bad' : '');
   $('savState').textContent = state; $('savPath').textContent = path;
-  $('savBar').style.width = $('savPct').textContent = Math.round(f * 100) + '%';
 }
+function fileBar(f) { sav.shown = f; $('savBar').style.width = $('savPct').textContent = Math.round(f * 100) + '%'; }
+function fileStop() { clearInterval(sav.timer); clearInterval(sav.anim); sav.anim = sav.end = null; }
 function fileCount() {
   if (!$('wSave').classList.contains('open')) return clearInterval(sav.timer);   // déjà fermée à la main
   if (sav.left <= 0) { clearInterval(sav.timer); closeWnd('wSave'); return; }
   $('savClose').textContent = `Fermer (${sav.left--} s)`;
 }
 function fileStart(what) {
-  clearInterval(sav.timer); closeWnd('wSave'); $('savClose').textContent = 'Fermer'; sav.on = what;
+  fileStop(); closeWnd('wSave'); $('savClose').textContent = 'Fermer'; sav.on = what; sav.goal = 0; fileBar(0);
   $('savTitle').textContent = what === 'open' ? 'Ouverture' : 'Enregistrement';
 }
-function fileDone(state, path, size) {
-  sav.on = ''; fileShow('ok', state, `${path} · ${size.toLocaleString('fr-FR')} octets`, 1);
-  sav.left = FILE_CLOSE; fileCount(); sav.timer = setInterval(fileCount, 1000);
+/** Montre la fenêtre dès le début du travail ; la jauge rejoint `f` pas à pas, sans jamais le dépasser. */
+function fileRun(path, f) {
+  sav.goal = Math.max(sav.goal, f);
+  if (sav.anim) return;
+  fileShow('run', sav.on === 'open' ? 'Ouverture…' : 'Enregistrement…', path);
+  sav.anim = setInterval(() => {
+    if (!$('wSave').classList.contains('open')) { sav.end = null; return clearInterval(sav.anim); }   // fermée à la main : elle ne revient pas
+    fileBar(Math.min(sav.goal, sav.shown + FILE_TICK / FILE_GAUGE));
+    if (sav.shown >= 1 && sav.end) { const end = sav.end; fileStop(); end(); }
+  }, FILE_TICK);
 }
-function fileFail(state, e) { sav.on = ''; fileShow('bad', state, String(e?.message || e), 0); }   // reste ouverte
-listen('gc-save', e => sav.on === 'save' && fileShow('run', 'Enregistrement…', e.payload.path, e.payload.done));
-listen('gc-open', e => sav.on === 'open' && fileShow('run', 'Ouverture…', e.payload.path, e.payload.done));
+/** Travail fini : la jauge va au bout, puis le compte à rebours commence. */
+function fileDone(state, path, size) {
+  fileRun(path, 1); sav.on = '';
+  sav.end = () => { fileShow('ok', state, `${path} · ${size.toLocaleString('fr-FR')} octets`); sav.left = FILE_CLOSE; fileCount(); sav.timer = setInterval(fileCount, 1000); };
+}
+function fileFail(state, e) { fileStop(); sav.on = ''; fileShow('bad', state, String(e?.message || e)); fileBar(0); }   // reste ouverte
+listen('gc-save', e => sav.on === 'save' && fileRun(e.payload.path, e.payload.done));
+listen('gc-open', e => sav.on === 'open' && fileRun(e.payload.path, e.payload.done));
 /** Enregistre par `save_file` (choix du fichier) ou `write_file` (chemin connu) ; rend le chemin, ou null si annulé. */
 async function saveOut(cmd, args) {
   fileStart('save');
+  if (args.path) fileRun(args.path, 0);
   try {
     const r = await invoke(cmd, cmd === 'save_file' ? { ...args, label: tr(SAVE_LABELS[args.kind] || 'Binaire') } : args), path = cmd === 'save_file' ? r : args.path;
     if (!path) { sav.on = ''; return null; }
