@@ -38,6 +38,11 @@ const essais = {
     const m = monde(async (pas, m) => { pas(F.path, 0); assert(m.ouverte()); m.avance(3000); assert.equal(m.t('savPct'), '0%'); pas(F.path, 0.5); m.avance(3000); assert.equal(m.t('savPct'), '50%'); pas(F.path, 1); return F; });
     await m.openWith('t', () => {}); m.avance(1000); assert.equal(m.t('savState'), 'Fichier ouvert');
   },
+  async 'fenêtre déjà là pendant le choix du fichier'() {
+    for (const f of [m => m.openWith('t', () => {}), m => m.saveOut('save_file', { bytes: [1] })]) {
+      let vu; const m = monde(async (pas, m) => { vu = [m.ouverte(), m.t('savState'), m.t('savPct')]; await lu(pas); return F; }); await f(m); assert.deepEqual(vu, [true, 'Choix du fichier…', '0%']);
+    }
+  },
   async 'choix annulé : aucune fenêtre'() { const m = monde(async () => null); assert.equal(await m.openWith('t', () => assert.fail()), null); assert.equal(await m.saveOut('save_file', { bytes: [] }), null); m.avance(2000); assert(!m.ouverte()); },
   async 'fermée pendant la jauge : elle ne revient pas'() { const m = monde(lu); await m.openWith('t', () => {}); m.avance(200); m.fermer(); m.avance(3000); assert(!m.ouverte()); assert.equal(m.minuteries(), 0); },
   async 'fichier refusé : la fenêtre reste avec le motif'() { const m = monde(lu); assert.equal(await m.openWith('t', () => 'Projet illisible'), null); m.avance(9000); assert(m.ouverte()); assert.equal(m.t('savPath'), 'Projet illisible'); assert.equal(m.t('savClose'), 'Fermer'); },

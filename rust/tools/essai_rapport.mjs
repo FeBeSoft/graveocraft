@@ -17,6 +17,11 @@ const essais = {
   'proposé pour une puce non testée, réussie ou ratée'() { assert(R.proposer({ option: true, status: 'famille', deja: false })); },
   'pas proposé : option décochée, puce validée, série, abandon, déjà proposé'() {
     for (const x of [{ option: false }, { status: 'validee' }, { serie: true }, { annule: true }, { deja: true }]) assert.equal(R.proposer({ option: true, status: 'famille', deja: false, ...x }), false, JSON.stringify(x)); },
+  'déjà envoyé ou ignoré : plus proposé, sauf une réussite après un échec envoyé'() {
+    const p = (suivi, ok) => R.proposer({ option: true, status: 'famille', ok, suivi });
+    assert(p([], true)); assert(p([], false)); assert(p(['-'], true));
+    for (const [s, ok] of [[['-'], false], [['+'], true], [['+'], false], [['-', '+'], true], [['ignore'], true], [['ignore'], false]]) assert.equal(p(s, ok), false, s + ' ' + ok);
+  },
   'le rapport dit la puce, le résultat, les versions et le journal'() { const t = R.texte(base());
     for (const x of ['SST_SST39SF010', 'SST39SF010A 70-4C-PHE', 'DIP32', 'PSST', '081D', 'Réussie', 'v0.1.0 bêta 20261227', 'top853 ver6.00', 'Vérification OK', '18:19:35']) assert(t.includes(x), x); },
   'ni trames, ni chemins de fichiers'() { const t = R.texte(base()); for (const x of ['0A 1D 86', 'jean', 'serveur']) assert(!t.includes(x), x); },

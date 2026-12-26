@@ -29,7 +29,7 @@ const DEFAULTS = {
   theme: 'dark', driver: null,
   app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, report: true, confirm: true, ascii: true, pinColors: true, zifNums: true, logMax: 5000, autoConnect: true, updateAuto: false, updateSrc: '', dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
     serial: { addr: 0, len: 2, fmt: 'le', start: 1, step: 1, next: 1, detect: false } },
-  drivers: {}, favorites: {}, recents: {}, lastChip: {},
+  drivers: {}, favorites: {}, recents: {}, lastChip: {}, rapports: {},
 };
 const S = {
   boot: null, drv: null, sheet: null, devices: [], byKey: new Map(),
@@ -102,23 +102,24 @@ const chipRow = (c, sub, extra = '') => `<button class="row${c.key === S.chip?.k
 let hits = null, searchView = 'tree';
 function computeHits() {
   const q = $('q').value.trim().toLowerCase().replace(/\s+/g, '');
-  hits = q ? new Set(S.devices.filter(c => c.name.toLowerCase().replace(/\s+/g, '').includes(q) || c.maker.toLowerCase() === q).map(c => c.key)) : null;
+  hits = q ? new Set(S.devices.filter(c => c.name.toLowerCase().replace(/\s+/g, '').includes(q) || (q.length > 2 && c.maker.toLowerCase().startsWith(q))).map(c => c.key)) : null;
 }
-const hitCls = l => { if (!hits) return ''; const n = l.filter(c => hits.has(c.key)).length; return n ? ' hit' : ' dim'; };
-const hitBadge = l => { if (!hits) return ''; const n = l.filter(c => hits.has(c.key)).length; return n ? `<span class="hitn" title="${n} trouvée${n > 1 ? 's' : ''}">${n}</span>` : ''; };
+/** Pendant une recherche, seules les puces trouvées restent dans l'arbre. */
+const visibles = f => S.devices.filter(c => (!hits || hits.has(c.key)) && f(c));
+const hitBadge = l => hits ? `<span class="hitn" title="${l.length} trouvée${l.length > 1 ? 's' : ''}">${l.length}</span>` : `${mix(l)}<span class="c">${l.length}</span>`;
 function renderLib() {
-  const cats = [...new Set(S.devices.map(c => c.cat))];
-  $('p0').innerHTML = cats.map(cat => { const l = S.devices.filter(c => c.cat === cat), [col, ab, hint] = CAT_INFO[cat] || ['#64748B', cat.slice(0, 2).toUpperCase(), ''];
-    return `<button class="row cat${hitCls(l)}" data-cat="${esc(cat)}"><span class="sq" style="background:${col}">${ab}</span><span class="n">${esc(cat)}<small>${hint}</small></span>${hitBadge(l) || mix(l)}<span class="c">${l.length}</span><svg class="ico chev"><use href="#i-chev"/></svg></button>`; }).join('')
-    || '<div class="empty">Aucune puce : aucun pilote chargé.</div>';
+  const cats = [...new Set(visibles(() => true).map(c => c.cat))];
+  $('p0').innerHTML = cats.map(cat => { const l = visibles(c => c.cat === cat), [col, ab, hint] = CAT_INFO[cat] || ['#64748B', cat.slice(0, 2).toUpperCase(), ''];
+    return `<button class="row cat" data-cat="${esc(cat)}"><span class="sq" style="background:${col}">${ab}</span><span class="n">${esc(cat)}<small>${hint}</small></span>${hitBadge(l)}<svg class="ico chev"><use href="#i-chev"/></svg></button>`; }).join('')
+    || `<div class="empty">${hits ? 'Aucune puce ne correspond.' : 'Aucune puce : aucun pilote chargé.'}</div>`;
   if (curCat) {
-    const makers = [...new Set(S.devices.filter(c => c.cat === curCat).map(c => c.maker))].sort((a, b) => a === 'Générique' ? -1 : b === 'Générique' ? 1 : a.localeCompare(b));
-    $('p1').innerHTML = `<div class="sect">${makers.length} marques</div>` + makers.map(m => { const l = S.devices.filter(c => c.cat === curCat && c.maker === m);
-      return `<button class="row${hitCls(l)}" data-maker="${esc(m)}"><span class="n">${esc(m)}</span>${hitBadge(l) || mix(l)}<span class="c">${l.length}</span><svg class="ico chev"><use href="#i-chev"/></svg></button>`; }).join('');
+    const makers = [...new Set(visibles(c => c.cat === curCat).map(c => c.maker))].sort((a, b) => a === 'Générique' ? -1 : b === 'Générique' ? 1 : a.localeCompare(b));
+    $('p1').innerHTML = `<div class="sect">${makers.length} marques</div>` + makers.map(m => { const l = visibles(c => c.cat === curCat && c.maker === m);
+      return `<button class="row" data-maker="${esc(m)}"><span class="n">${esc(m)}</span>${hitBadge(l)}<svg class="ico chev"><use href="#i-chev"/></svg></button>`; }).join('');
   }
   if (curMaker) {
-    const l = S.devices.filter(c => c.cat === curCat && c.maker === curMaker);
-    $('p2').innerHTML = `<div class="sect">${l.length} composants<span>${l.filter(c => c.status === 'validee').length} validés</span></div>` + l.map(c => chipRow(c, false, hits ? (hits.has(c.key) ? ' hit' : ' dim') : '')).join('');
+    const l = visibles(c => c.cat === curCat && c.maker === curMaker);
+    $('p2').innerHTML = `<div class="sect">${l.length} composants<span>${l.filter(c => c.status === 'validee').length} validés</span></div>` + l.map(c => chipRow(c, false)).join('');
   }
   $('track').style.transform = `translateX(${-level * 100}%)`;
   $('back').disabled = level === 0;
@@ -133,7 +134,7 @@ function renderFav() {
   $('back').disabled = true; $('bc').innerHTML = '<b>Favoris et récents</b>';
 }
 function renderSearch(q) {
-  const s = q.toLowerCase().replace(/\s+/g, ''), l = S.devices.filter(c => c.name.toLowerCase().replace(/\s+/g, '').includes(s) || c.maker.toLowerCase().includes(s)).slice(0, 200);
+  const l = visibles(() => true).slice(0, 200);
   $('track').style.transform = 'none'; $('back').disabled = true; $('bc').innerHTML = `<b>Recherche « ${esc(q)} »</b> · ${l.length}${l.length === 200 ? '+' : ''} résultat${l.length > 1 ? 's' : ''}<span class="viewtog"><button data-sv="tree">Arbre</button><button data-sv="list" class="on">Liste</button></span>`;
   $('p0').innerHTML = l.length ? l.map(c => chipRow(c, true)).join('') : '<div class="empty">Aucune puce ne correspond.</div>';
 }
@@ -143,7 +144,7 @@ function refreshLib() {
 }
 /** Pendant une recherche en arbre, descend vers la première puce trouvée si elle est seule dans sa catégorie / marque. */
 function followHits() {
-  if (!hits || !hits.size || tab !== 'lib' || searchView !== 'tree') return;
+  if (!hits || tab !== 'lib' || searchView !== 'tree') return;
   const l = S.devices.filter(c => hits.has(c.key)), cats = new Set(l.map(c => c.cat));
   if (cats.size === 1) { curCat = [...cats][0]; level = Math.max(level, 1); const m = new Set(l.filter(c => c.cat === curCat).map(c => c.maker)); if (m.size === 1) { curMaker = [...m][0]; level = 2; } else if (level === 2 && !m.has(curMaker)) level = 1; }
   else if (level >= 1 && !cats.has(curCat)) level = 0;
@@ -924,6 +925,8 @@ function fileStart(what) {
   fileStop(); closeWnd('wSave'); $('savClose').textContent = 'Fermer'; sav.on = what; sav.goal = 0; fileBar(0);
   $('savTitle').textContent = what === 'open' ? 'Ouverture' : 'Enregistrement';
 }
+/** Montre la fenêtre derrière le choix du fichier : Windows met plus d'une demi-seconde à rendre la main après « Ouvrir ». */
+const filePick = () => fileShow('run', 'Choix du fichier…', '');
 /** Montre la fenêtre dès le début du travail ; la jauge rejoint `f` pas à pas, sans jamais le dépasser. */
 function fileRun(path, f) {
   sav.goal = Math.max(sav.goal, f);
@@ -946,20 +949,20 @@ listen('gc-open', e => sav.on === 'open' && fileRun(e.payload.path, e.payload.do
 /** Enregistre par `save_file` (choix du fichier) ou `write_file` (chemin connu) ; rend le chemin, ou null si annulé. */
 async function saveOut(cmd, args) {
   fileStart('save');
-  if (args.path) fileRun(args.path, 0);
+  if (cmd === 'save_file') filePick(); else fileRun(args.path, 0);
   try {
     const r = await invoke(cmd, cmd === 'save_file' ? { ...args, label: tr(SAVE_LABELS[args.kind] || 'Binaire') } : args), path = cmd === 'save_file' ? r : args.path;
-    if (!path) { sav.on = ''; return null; }
+    if (!path) { sav.on = ''; closeWnd('wSave'); return null; }
     fileDone('Fichier enregistré', path, args.bytes.length);
     return path;
   } catch (e) { fileFail("Échec de l'enregistrement", e); throw e; }
 }
 /** Choisit un fichier, le lit puis le confie à `use(fichier, octets)`, qui rend un motif s'il le refuse. Rend le fichier, ou null (annulé, refusé, illisible). */
 async function openWith(title, use) {
-  fileStart('open');
+  fileStart('open'); filePick();
   try {
     const f = await invoke('open_file', { title: tr(title), filters: OPEN_FILTERS.map(([l, e]) => [tr(l), e]) });
-    if (!f) { sav.on = ''; return null; }
+    if (!f) { sav.on = ''; closeWnd('wSave'); return null; }
     const bad = await use(f, Uint8Array.from(f.bytes));
     if (bad) { fileFail("Échec de l'ouverture", bad); return null; }
     fileDone('Fichier ouvert', f.path, f.bytes.length);
@@ -1094,14 +1097,22 @@ const REP_CODES = {
   taille: "Le rapport est trop long pour l'envoi direct. Prépare l'e-mail.",
   reseau: "Le site ne répond pas : le rapport n'est pas parti. Réessaie plus tard ou prépare l'e-mail.",
 };
-/** Programme la puce puis, si elle n'est pas encore validée, propose le rapport (une fois par puce et par résultat). */
+/** Rapports déjà envoyés et puces ignorées, gardés dans les réglages : { "pilote/puce": ['+', '-', 'ignore'] }. */
+const repCle = c => `${S.drv.id}/${c.key}`, repSuivi = c => S.settings.rapports[repCle(c)] || [];
+function repNote(c, quoi, oui = true) {
+  const l = repSuivi(c).filter(x => x !== quoi); if (oui) l.push(quoi);
+  if (l.length) S.settings.rapports[repCle(c)] = l; else delete S.settings.rapports[repCle(c)];
+  saveSettings();
+}
+const repMemoire = () => Object.keys(S.settings.rapports).length;
+/** Programme la puce puis, si elle n'est pas encore validée, propose le rapport, sauf s'il est déjà parti ou si la puce est ignorée. */
 async function programReport(opts = {}) {
   if (S.busy || !S.chip) return false;
   const last = S.log.at(-1), chip = S.chip; job.state = '';
   const ok = await runProgram(opts);
   if (!job.state || job.state === 'Rien à écrire') return ok;   // refusé à la confirmation, ou aucune écriture
   const cle = chip.key + (ok ? '+' : '-');
-  if (GCRapport.proposer({ option: A().report, status: chip.status, annule: job.state === 'Opération annulée', deja: rep.vus.has(cle) })) {
+  if (GCRapport.proposer({ option: A().report, status: chip.status, ok, suivi: repSuivi(chip), annule: job.state === 'Opération annulée', deja: rep.vus.has(cle) })) {
     rep.vus.add(cle);
     openReport({ chip, op: opts.label || 'Programmation', ok, detail: job.meta, log: S.log.slice(S.log.indexOf(last) + 1) });
   }
@@ -1109,7 +1120,7 @@ async function programReport(opts = {}) {
 }
 function openReport(d) {
   rep.d = { ...d, app: appVer(), driver: `${S.drv.name} ${V(S.drv.version)}`, firmware: S.ident?.version || '', os: navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] || '', date: new Date().toLocaleString('fr-FR') };
-  $('repChip').textContent = d.chip.name; $('repMark').value = $('repNote').value = '';
+  $('repChip').textContent = d.chip.name; $('repMark').value = $('repNote').value = ''; $('repIgn').checked = false;
   repEtat(''); $('repSend').disabled = rep.envoi; renderReport(); openWnd('wRep'); $('repMark').focus();
 }
 /** Message sous le rapport : `ok`, `bad` ou neutre ; `mail` montre la consigne de l'e-mail. */
@@ -1121,10 +1132,12 @@ const repArgs = () => [{ ...rep.d, marquage: $('repMark').value, remarque: $('re
 const renderReport = () => { $('repText').textContent = GCRapport.texte(...repArgs()); };
 $('repMark').oninput = $('repNote').oninput = () => { renderReport(); $('repSend').disabled = rep.envoi; };
 const repSave = () => saveOut('save_file', { name: GCRapport.nom(rep.d), bytes: Array.from(new TextEncoder().encode('\ufeff' + GCRapport.texte(...repArgs()))), kind: 'txt' }).catch(e => log('err', e));
+$('repIgn').onchange = e => repNote(rep.d.chip, 'ignore', e.target.checked);
 $('repSave').onclick = async () => { const p = await repSave(); if (p) log('ok', 'Rapport enregistré : ' + p); };
 $('repCopy').onclick = async () => { await navigator.clipboard.writeText(GCRapport.texte(...repArgs())).catch(() => {}); log('info', 'Rapport copié'); };
 $('repMail').onclick = async () => {
-  const p = await repSave(); if (!p) return;
+  const d = rep.d, p = await repSave(); if (!p) return;
+  repNote(d.chip, d.ok ? '+' : '-');
   log('ok', 'Rapport enregistré : ' + p); repEtat('', '', true);
   invoke('open_path', { target: GCRapport.mail(AB.contact, ...repArgs()) }).catch(e => log('err', e));
 };
@@ -1136,6 +1149,7 @@ $('repSend').onclick = async () => {
   rep.envoi = false;
   const fait = code === 'envoye' || code === 'deja', m = REP_CODES[code] || "Le site a refusé le rapport. Prépare plutôt l'e-mail.";
   log(fait ? 'ok' : 'err', m);
+  if (fait) repNote(d.chip, d.ok ? '+' : '-');
   if (rep.d === d) { repEtat(m, fait ? 'ok' : 'bad'); $('repSend').disabled = fait; } else $('repSend').disabled = false;
 };
 const cmdIdentify = () => run('Identification', [['now', 'Recherche I²C']], async () => {
@@ -1363,7 +1377,7 @@ const OPT = {
     'Écriture': [tog('verify', 'Vérifier après écriture', 'Relit la puce et compare avec le tampon.'), tog('onlyDiff', "N'écrire que les octets modifiés", "Quand la puce a déjà été lue : elle est relue juste avant l'écriture, puis seules les différences sont écrites."), num('wait', "Temps d'écriture par octet", 'Valeur de TopWin6 : 10 ms.', 'ms', 1, 50)],
     'Vérification': [tog('autoCompare', 'Ouvrir la comparaison automatiquement', "Dès qu'une divergence est trouvée.")],
     'Progression': [tog('jobClose', 'Fermer la fenêtre de progression après une réussite', 'Le résultat reste affiché dans la barre du bas.')],
-    'Rapport': [tog('report', 'Proposer un rapport après une puce non testée', "Le rapport s'affiche avant tout envoi, et c'est toi qui l'envoies. Il aide à valider la puce dans la liste.")],
+    'Rapport': [tog('report', 'Proposer un rapport après une puce non testée', "Le rapport s'affiche avant tout envoi, et c'est toi qui l'envoies. Il aide à valider la puce dans la liste."), { t: 'repIgn' }],
     'Sécurité': [tog('confirm', "Confirmer avant d'effacer ou de programmer", '')],
   } },
   view: { g: 'Application', n: 'Affichage', i: 'i-panel', d: 'Tampon hexadécimal et ZIF.', tabs: {
@@ -1422,6 +1436,7 @@ async function renderOpt() {
       .map(([l, d, p]) => `<div class="orow"><div class="l"><b>${esc(l)}</b><small>${esc(d)}</small><small class="mono" style="display:block;color:var(--ink2)">${esc(p)}</small></div><button class="ghost" data-path="${esc(p)}">Ouvrir le dossier</button></div>`).join('');
     if (r.t === 'keys') return `<div class="keys3">${KEYS.map(([k, l]) => `<div class="orow"><div class="l"><b>${l}</b></div>${kb(k)}</div>`).join('')}</div>`;
     if (r.t === 'cfg') return cfgHtml();
+    if (r.t === 'repIgn') return `<div class="orow"><div class="l"><b>Rapports envoyés et puces ignorées</b><small>Le rapport n'est plus proposé pour ces puces. Remettre à zéro le propose de nouveau pour toutes.</small></div><button class="ghost" id="repReset"${repMemoire() ? '' : ' disabled'}>Remettre à zéro</button></div>`;
     if (r.t.startsWith('ab-')) return aboutPart(r.t.slice(3));
     return rowHtml(r, r.drv ? r.val : A()[r.k]);
   }).join('') || '<div style="padding:16px 0;color:var(--muted)">Ce programmateur n\'a pas de réglages.</div>';
@@ -1508,6 +1523,7 @@ $('obody').onclick = async e => {
   if (e.target.closest('#copyAbout')) { navigator.clipboard.writeText(aboutText()).catch(() => {}); log('info', 'Informations de version copiées'); return; }
   if (e.target.closest('#updCheck')) { $('updBox').innerHTML = 'Vérification…'; await checkUpdate(true); $('updBox').innerHTML = updateHtml(S.update); return; }
   if (e.target.closest('#copyLog50')) { navigator.clipboard.writeText(S.log.slice(-50).map(([t, k, m]) => `${t} ${k.toUpperCase()} ${tr(m)}`).join('\r\n')).catch(() => {}); log('info', 'Journal copié'); return; }
+  if (e.target.closest('#repReset')) { S.settings.rapports = {}; rep.vus.clear(); oDirty = true; return renderOpt(); }
   if (e.target.closest('#cfgExport')) { const p = await saveOut('save_file', { name: 'graveocraft-configuration.json', bytes: Array.from(new TextEncoder().encode(JSON.stringify(S.settings, null, 2))), kind: 'json' }).catch(er => log('err', er)); if (p) log('ok', 'Configuration exportée : ' + p); return; }
   if (e.target.closest('#cfgImport')) {
     await openWith('Importer une configuration GravéoCraft', async (f, bytes) => {
@@ -1632,7 +1648,7 @@ const HELP = {
   signets: ['Signets, recherche, structure', `<p>Bouton <b>Signets</b> de la barre du tampon. Trois onglets :</p><p><b>Signets</b> : des repères nommés sur une adresse ou une plage (${kb('Ctrl B')}), soulignés en couleur dans le tampon. Ils sont gardés dans les projets et les images .gci.</p><p><b>Recherche</b> : la liste des occurrences, avec les octets autour.</p><p><b>Structure</b> : un modèle décode les zones connues d'une ROM (vecteurs Z80, 8051, 6502, 68000, en-tête MSX, ROM d'extension PC…) et vérifie les valeurs attendues. Les modèles sont dans library\\templates.json : on peut en ajouter.</p>`],
   inspecteur: ['Inspecteur', `<p>Bouton à droite des flèches annuler / rétablir, ou ${kb('Ctrl I')}. La fenêtre montre les octets à partir du curseur lus de plusieurs façons : sur 8 bits (non signé, signé, binaire, caractère), puis sur 16 et 32 bits, octet faible d'abord (Z80, 8051, x86, AVR) ou octet fort d'abord (68000), en entier ou en flottant.</p><p>Exemple : <span class="mono">00 C0</span> se lit <span class="mono">C000</span> octet faible d'abord, une adresse de saut Z80.</p><p>Taper une valeur puis ${kb('Entrée')} écrit les octets correspondants ; ${kb('Ctrl Z')} annule.</p>`],
   serie: ['Programmation en série', `<p>Bouton <b>Série</b> de la barre d'outils. Pour programmer plusieurs puces identiques, chacune avec son numéro de série : adresse dans le tampon, format (binaire octet faible ou fort d'abord, BCD, texte décimal ou hexadécimal), taille, premier numéro et pas.</p><p>Pour chaque puce : GravéoCraft place le numéro dans le tampon, écrit toute la puce, vérifie, puis passe au numéro suivant et attend la puce suivante (${kb('Entrée')}). Pour les EEPROM I²C, il peut détecter tout seul qu'une puce a été retirée puis remise.</p><p>En cas d'échec : refaire le même numéro, le passer, ou arrêter. Le prochain numéro est gardé dans les réglages et dans le projet, pour reprendre plus tard. La zone du numéro reprend son contenu d'origine à la fin.</p>`],
-  rapport: ['Rapport de programmation', `<p>Après la programmation d'une puce marquée « Même famille », GravéoCraft propose un rapport : puce, résultat, versions et dernières lignes du journal. Tu peux y ajouter le marquage lu sur la puce et une remarque.</p><p>Il ne contient ni les données de la puce, ni tes dossiers. <b>Envoyer</b> le transmet à FeBe par le site graveocraft.fe-be.fr. Sans connexion, <b>Préparer l'e-mail</b> enregistre le fichier puis ouvre ta messagerie : joins le fichier et envoie-le. Rien ne part tout seul.</p><p>Pour ne plus le proposer : Options › Opérations › Rapport.</p>`],
+  rapport: ['Rapport de programmation', `<p>Après la programmation d'une puce marquée « Même famille », GravéoCraft propose un rapport : puce, résultat, versions et dernières lignes du journal. Tu peux y ajouter le marquage lu sur la puce et une remarque.</p><p>Il ne contient ni les données de la puce, ni tes dossiers. <b>Envoyer</b> le transmet à FeBe par le site graveocraft.fe-be.fr. Sans connexion, <b>Préparer l'e-mail</b> enregistre le fichier puis ouvre ta messagerie : joins le fichier et envoie-le. Rien ne part tout seul.</p><p>Un rapport déjà envoyé n'est plus proposé pour la même puce, sauf une réussite après un échec. Coche <b>Ignorer cette puce</b> pour ne plus en avoir pour ce modèle, ou décoche l'option dans Options › Opérations › Rapport.</p>`],
   projets: ['Projets', `<p>Un projet (.gcp) garde ensemble la puce, le fichier source (son chemin, pas une copie), les options du tampon et des opérations, les réglages du programmateur, les signets et le modèle de structure.</p><p>À l'ouverture, GravéoCraft choisit la puce, recharge le fichier (même s'il a été recompilé entre-temps) et remet les options. Si le tampon n'a pas de fichier (lecture d'une puce), ses données sont gardées dans le projet.</p><p>Menu de la flèche à droite d'Enregistrer : Enregistrer le projet, Enregistrer le projet sous, Fermer le projet.</p>`],
   comparaison: ['Comparaison', `<p>Source à gauche, puce (ou fichier) à droite, différences en rouge, liste des adresses à droite. Précédente / Suivante parcourent les divergences.</p><p>« Reprogrammer les octets différents » réécrit seulement ces octets puis vérifie.</p>`],
   journal: ['Journal', `<p>Les dernières lignes sont en bas de l'écran ; un clic ouvre le journal complet : recherche, filtres par type (trames USB comprises), copier, enregistrer, effacer.</p>`],

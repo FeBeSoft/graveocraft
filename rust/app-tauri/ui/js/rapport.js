@@ -7,8 +7,10 @@ window.GCRapport = (() => {
   const MAIL_MAX = 1900;   // au-delà, Windows ou la messagerie coupe l'adresse
   const id = s => s;
 
-  /** Faut-il proposer le rapport après cette opération ? */
-  const proposer = ({ option, status, serie = false, annule = false, deja = false }) => !!option && status !== 'validee' && !serie && !annule && !deja;
+  /** Faut-il proposer le rapport après cette opération ? `suivi` : ce qui est déjà noté pour cette puce, '+' réussite envoyée,
+      '-' échec envoyé, 'ignore'. Après un échec envoyé, une réussite est encore proposée : c'est elle qui valide la puce. */
+  const proposer = ({ option, status, ok = true, suivi = [], serie = false, annule = false, deja = false }) => !!option && status !== 'validee' && !serie && !annule && !deja
+    && !suivi.includes('ignore') && !suivi.includes('+') && !suivi.includes(ok ? '+' : '-');
 
   function resume(d, t, sep) {
     const c = d.chip, l = (k, v) => v === '' || v == null ? null : t(k) + sep + v;

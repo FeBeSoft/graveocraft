@@ -470,9 +470,6 @@ a.lnk:hover, .lnk:hover { text-decoration:underline; }
 .shbody .kv { grid-template-columns:200px minmax(0,1fr); }
 .shbody .kv dd { text-align:left; font-size:12.5px; }
 /* recherche surlignée dans l'arborescence */
-.row.hit { background:color-mix(in srgb, var(--acc) 14%, transparent); color:var(--ink); }
-.row.hit .c { color:var(--acc); font-weight:600; }
-.row.dim { opacity:.38; }
 .hitn { font-family:var(--mono); font-size:10.5px; padding:1px 6px; border-radius:99px; background:var(--acc); color:var(--acc-ink); font-weight:600; }
 .viewtog { margin-left:auto; display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; flex:none; }
 .viewtog button { height:22px; padding:0 7px; font-size:11px; color:var(--muted); }

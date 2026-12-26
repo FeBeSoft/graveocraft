@@ -5,6 +5,7 @@
   "Ouverture": "Opening",
   "tampon": "buffer",
   "Ouverture…": "Opening…",
+  "Choix du fichier…": "Choosing the file…",
   "Fichier ouvert": "File opened",
   "Échec de l'ouverture": "Opening failed",
   "Enregistrement…": "Saving…",
@@ -561,6 +562,10 @@
   "Préparer l'e-mail": "Prepare the e-mail",
   "Rapport": "Report",
   "Rapport copié": "Report copied",
+  "Ignorer cette puce : ne plus proposer de rapport pour ce modèle": "Ignore this chip: no longer offer a report for this model",
+  "Rapports envoyés et puces ignorées": "Sent reports and ignored chips",
+  "Le rapport n'est plus proposé pour ces puces. Remettre à zéro le propose de nouveau pour toutes.": "The report is no longer offered for these chips. Resetting offers it again for all of them.",
+  "Remettre à zéro": "Reset",
   "Proposer un rapport après une puce non testée": "Offer a report after an untested chip",
   "Le rapport s'affiche avant tout envoi, et c'est toi qui l'envoies. Il aide à valider la puce dans la liste.": "The report is shown before anything is sent, and you send it yourself. It helps validate the chip in the list.",
   "Référence dans la liste": "Reference in the list",
@@ -1092,7 +1097,7 @@
   ],
   "rapport": [
    "Programming report",
-   "<p>After a chip marked « Same family » has been programmed, GravéoCraft offers a report: chip, result, versions and the last log lines. You can add the marking read on the chip and a comment.</p><p>The report holds neither the chip data nor your folders. <b>Send</b> passes it to FeBe through the graveocraft.fe-be.fr website. Without a connection, <b>Prepare the e-mail</b> saves the file, then opens your mail program: attach the file and send it. Nothing is sent by itself.</p><p>To stop this offer: Options › Operations › Report.</p>"
+   "<p>After a chip marked « Same family » has been programmed, GravéoCraft offers a report: chip, result, versions and the last log lines. You can add the marking read on the chip and a comment.</p><p>The report holds neither the chip data nor your folders. <b>Send</b> passes it to FeBe through the graveocraft.fe-be.fr website. Without a connection, <b>Prepare the e-mail</b> saves the file, then opens your mail program: attach the file and send it. Nothing is sent by itself.</p><p>Once sent, a report is no longer offered for the same chip, except a success after a failure. Tick <b>Ignore this chip</b> to stop them for that model, or untick the option in Options › Operations › Report.</p>"
   ]
  },
  "about": {
