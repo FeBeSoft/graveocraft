@@ -30,7 +30,7 @@ GraveoCraft\
 ├─ drivers\top853\gc_driver_top853.dll    un dossier par programmateur
 └─ library\                               données communes
 %APPDATA%\GraveoCraft\                    settings.json (réglages, favoris, récents), library\ perso, logs\
-Documents\GraveoCraft\                    lectures (.bin / .hex)
+Documents\GraveoCraft\                    lectures (.bin / .hex / .gci avec leur fiche)
 ```
 
 ## Ce qui vient du logiciel, ce qui vient de la DLL
@@ -46,6 +46,18 @@ Documents\GraveoCraft\                    lectures (.bin / .hex)
 
 Ajouter un programmateur = déposer `drivers\<modèle>\gc_driver_<modèle>.dll`.
 
+## Les ateliers
+
+Un atelier est une `<div class="app">` de `ui/index.html` avec son ruban, et un objet JavaScript `{ actif, ouvre(), ferme(), touche() }`. `ui/js/ateliers.js` place le sélecteur au début de chaque ruban et y déplace le bloc de droite (programmateur, aide, thème, options), qui n'existe qu'une fois.
+
+| Atelier | Conteneur | Code |
+|---|---|---|
+| Programmation | `#programmation` | `app.js`, qui prête ses outils aux autres par `window.GC_APP` |
+| Mémoire | `#memoire` | `memoire.js` (écran), `memoire-calculs.js` (calculs), `src-tauri/src/lectures.rs` (fichiers) |
+| GAL | `#gal` | `logigal.js`, `src-tauri/src/equations.rs` |
+
+Une lecture rangée est une image `.gci` ordinaire avec un champ de plus, `fiche` : nom, machine, repere, puce, date, avec. Les notes restent dans `notes`. Ranger ou enregistrer depuis l'atelier Mémoire ne remplace jamais un autre fichier, et retirer une lecture l'envoie à la corbeille.
+
 ## Compiler et lancer
 
 ```powershell
@@ -57,4 +69,4 @@ cargo build                                   # application + DLL dans target\de
 
 Les versions s'affichent en clair : `v0.1.1 bêta 20261227` pour l'appli (version Cargo, puis `STAGE` dans `src-tauri/src/main.rs`, à mettre à jour à chaque publication), `v0.1.1` pour un pilote.
 
-`node rust/tools/essai_ecriture.mjs` rejoue l'écriture différentielle sur une puce simulée, sans programmateur.
+`node rust/tools/essai_ecriture.mjs` rejoue l'écriture différentielle sur une puce simulée, sans programmateur. `node rust/tools/essai_memoire.mjs` contrôle les calculs de l'atelier Mémoire.

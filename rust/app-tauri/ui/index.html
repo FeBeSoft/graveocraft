@@ -7,6 +7,7 @@
 <link rel="icon" type="image/png" href="img/favicon-32.png">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/logigal.css">
+<link rel="stylesheet" href="css/memoire.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute"><defs>
@@ -64,15 +65,24 @@
 <symbol id="i-code" viewBox="0 0 24 24"><path d="m7.5 7-5 5 5 5M16.5 7l5 5-5 5M13.8 5l-3.6 14"/></symbol>
   <symbol id="i-eq" viewBox="0 0 24 24"><path d="M3 7h6M3 17h6"/><path d="M9 4h4a8 8 0 0 1 0 16H9z"/><path d="M20.5 12H22"/></symbol>
   <symbol id="i-front" viewBox="0 0 24 24"><path d="M3 18h6V6h6v12h6"/><path d="m6.5 11 2.5-3 2.5 3" transform="translate(0 2)"/></symbol>
+<symbol id="i-mem" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M10.5 3a1.5 1.5 0 0 0 3 0M6 7H3M6 12H3M6 17H3M21 7h-3M21 12h-3M21 17h-3"/></symbol>
+<symbol id="i-pair" viewBox="0 0 24 24"><path d="M3 12h5l5-6h8M8 12l5 6h8"/><path d="m18 3 3 3-3 3M18 15l3 3-3 3"/></symbol>
+<symbol id="i-gros" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M4 8.8h16M4 15.2h16M8 5.7h5M8 12h8M8 18.4h3"/></symbol>
+<symbol id="i-gal" viewBox="0 0 24 24"><path d="M5 5h6a7 7 0 0 1 0 14H5zM1.5 9H5M1.5 15H5M18 12h4.5"/></symbol>
+<symbol id="i-logi" viewBox="0 0 24 24"><path d="M2 16h4V8h5v8h5V8h6"/><path d="M2 21h20"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
+<symbol id="i-filtre" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol>
+<symbol id="i-carte" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h6M7 13h10M7 16.500h7"/></symbol>
 </defs></svg>
 
-<div class="app">
+<div class="app" id="programmation">
   <!-- ===== grosse barre d'icônes ===== -->
   <nav class="toolbar" aria-label="Opérations" data-help="barre">
     <div class="tgroup"><span class="glabel">Fichier</span><div class="row">
       <button class="tb" data-cmd="open" title="Ouvrir un fichier .bin / .hex (Ctrl O)"><svg class="big"><use href="#i-open"/></svg><span class="lbl">Ouvrir</span></button>
       <div class="tbsplit"><button class="tb" data-cmd="save" title="Enregistrer le tampon (Ctrl S)"><svg class="big"><use href="#i-save"/></svg><span class="lbl">Enregistrer</span></button><button class="tbarrow" id="saveMore" title="Plus d'options d'enregistrement"><svg class="ico" style="width:12px"><use href="#i-down"/></svg></button>
         <div class="tbmenu" id="saveMenu"><button data-cmd="saveAs">Enregistrer sous…<kbd>Ctrl Maj S</kbd></button><button data-cmd="saveImage">Enregistrer une image GravéoCraft (.gci)…</button><hr><button data-cmd="saveProject">Enregistrer le projet (.gcp)</button><button data-cmd="saveProjectAs">Enregistrer le projet sous…</button><button data-cmd="closeProject" id="closeProj" style="display:none">Fermer le projet</button></div></div>
+      <button class="tb" data-cmd="ranger" title="Garder le tampon dans l'atelier Mémoire, avec sa fiche"><svg class="big"><use href="#i-carte"/></svg><span class="lbl">Ranger</span></button>
       <button class="tb" data-cmd="compareFile" title="Comparer le tampon avec un fichier"><svg class="big"><use href="#i-compare"/></svg><span class="lbl">Comparer</span></button>
     </div></div>
     <div class="tgroup"><span class="glabel">Puce</span><div class="row">
@@ -90,10 +100,7 @@
       <button class="tb" data-cmd="goto" title="Aller à une adresse (Ctrl G)"><svg class="big"><use href="#i-goto"/></svg><span class="lbl">Aller à</span></button>
       <button class="tb" data-cmd="find" title="Chercher des octets ou un texte (Ctrl F)"><svg class="big"><use href="#i-find"/></svg><span class="lbl">Chercher</span></button>
     </div></div>
-    <div class="tgroup"><span class="glabel">Créer</span><div class="row">
-      <button class="tb" data-cmd="equations" title="Écrire les équations d'une GAL et fabriquer son .jed (Ctrl E)"><svg class="big"><use href="#i-eq"/></svg><span class="lbl">Équations</span></button>
-    </div></div>
-    <div class="tbright">
+    <div class="tbright" id="commun">
       <button class="pill off" id="connPill" title="Programmateur"></button>
       <div class="tbicons"><button class="iconbtn" id="helpBtn" title="Aide (F1)"><svg class="ico"><use href="#i-help"/></svg></button><button class="iconbtn" id="themeBtn" title="Thème clair / sombre"><svg class="ico"><use href="#i-sun"/></svg></button><button class="iconbtn" id="optBtn" title="Options"><svg class="ico"><use href="#i-gear"/></svg></button></div>
     </div>
@@ -203,15 +210,19 @@
 </div>
 
 <!-- ===== équations GAL (LogiGAL) : remplace la fenêtre de programmation, voir js/logigal.js ===== -->
+<div class="app" id="memoire" data-help="memoire" hidden>
+  <nav class="toolbar" aria-label="Mémoire"><div id="me-ruban"></div></nav>
+  <div class="corps"><main class="centre" id="me-centre"></main><aside class="droite" id="me-droite"></aside></div>
+  <footer class="status" id="me-etat"></footer>
+  <div class="me-choix" id="me-choix" hidden></div><div class="me-sous" id="me-sous" role="menu" hidden></div><div class="me-bulle" id="me-bulle" role="status" hidden></div>
+</div>
+
 <div class="app" id="gal" hidden>
   <nav class="toolbar" aria-label="Équations GAL">
-    <div class="tgroup"><span class="glabel">Retour</span><div class="row">
-      <button class="tb" id="lg-retour" title="Revenir à la programmation (Ctrl E)"><svg class="big"><use href="#i-back"/></svg><span class="lbl">Programmer</span></button>
-    </div></div>
     <div class="tgroup"><span class="glabel">Équations</span><div class="row">
       <button class="tb" id="lg-neuf" title="Commencer un nouveau texte"><svg class="big"><use href="#i-file"/></svg><span class="lbl">Nouveau</span></button>
       <button class="tb" id="lg-ouvre" title="Ouvrir un fichier LogiGAL .lgl (Ctrl O)"><svg class="big"><use href="#i-open"/></svg><span class="lbl">Ouvrir</span></button>
-      <button class="tb" id="lg-sauve" title="Enregistrer les équations (Ctrl S)"><svg class="big"><use href="#i-save"/></svg><span class="lbl">Enregistrer</span></button>
+      <div class="tbsplit"><button class="tb" id="lg-sauve" title="Enregistrer les équations (Ctrl S)"><svg class="big"><use href="#i-save"/></svg><span class="lbl">Enregistrer</span></button><button class="tbarrow" id="lg-sous" title="Enregistrer sous..."><svg class="ico" style="width:12px"><use href="#i-down"/></svg></button></div>
       <button class="tb" id="lg-ex" title="Montages prêts à essayer"><svg class="big"><use href="#i-book"/></svg><span class="lbl">Exemples</span></button>
     </div></div>
     <div class="tgroup"><span class="glabel">Texte</span><div class="row">
@@ -226,7 +237,6 @@
       <button class="tb primary" id="lg-jed" title="Fabriquer le fichier des fusibles"><svg class="big"><use href="#i-code"/></svg><span class="lbl">Créer .jed</span></button>
       <button class="tb go" id="lg-envoi" title="Mettre le .jed dans le tampon et passer à la programmation"><svg class="big"><use href="#i-write"/></svg><span class="lbl">Vers puce</span></button>
     </div></div>
-    <div class="tbright"><div class="tbicons"><button class="iconbtn" id="lg-aide" title="Le langage LogiGAL (F1)"><svg class="ico"><use href="#i-help"/></svg></button><button class="iconbtn" id="lg-theme" title="Thème clair / sombre"><svg class="ico"><use href="#i-sun"/></svg></button></div></div>
   </nav>
   <div class="corps3">
     <aside class="gliste">
@@ -410,6 +420,7 @@
 <div class="dlg" id="dlg"><div class="dh" id="dlgT"></div><div class="db"><div id="dlgM"></div><input id="dlgI"></div>
   <div class="df" id="dlgF"></div></div>
 
+<div id="atMenu" role="menu" aria-label="Ateliers" hidden></div>
 <div class="ziftip" id="tip"></div>
 <script src="js/hexfile.js"></script>
 <script src="js/commun.js"></script>
@@ -418,5 +429,8 @@
 <script src="js/rapport.js"></script>
 <script src="js/app.js"></script>
 <script src="js/logigal.js"></script>
+<script src="js/memoire-calculs.js"></script>
+<script src="js/memoire.js"></script>
+<script src="js/ateliers.js"></script>
 </body>
 </html>

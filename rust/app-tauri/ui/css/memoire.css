@@ -1,0 +1,81 @@
+/* GravéoCraft - sélecteur d'ateliers et atelier Mémoire. Le reste de l'appli n'en dépend pas. */
+:root { --or:#FFA23A; } [data-theme="light"] { --or:#A85400; }
+
+/* ---------- sélecteur d'ateliers, au début de chaque ruban ---------- */
+.selat { width:104px; flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:9px; }
+.selat:hover, .selat[aria-expanded=true] { background:var(--hover); }
+.selat b { font-size:12.5px; margin-top:2px; white-space:nowrap; }
+.selat small { display:flex; align-items:center; gap:3px; color:var(--muted); font-size:11px; } .selat small .ico { width:12px; height:12px; }
+.tuile { width:40px; height:40px; border-radius:10px; display:grid; place-items:center; flex:none; color:var(--c); background:color-mix(in srgb, var(--c) 18%, var(--panel)); border:1px solid color-mix(in srgb, var(--c) 45%, var(--panel)); }
+.tuile .ico { width:22px; height:22px; }
+#atMenu { position:fixed; left:8px; z-index:84; width:490px; max-height:calc(100vh - 124px); overflow:auto; padding:10px; border-radius:12px; border:1px solid var(--line2); background:var(--panel2); box-shadow:var(--shadow); }
+#atMenu h2 { margin:2px 6px 8px; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+#atMenu p { margin:8px 6px 2px; padding-top:10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+.at { display:flex; gap:14px; align-items:center; width:100%; padding:10px 12px; border-radius:8px; text-align:left; margin-bottom:3px; }
+.at:not(:disabled):hover, .at:not(:disabled):focus-visible, .at.on { background:color-mix(in srgb, var(--c) 13%, transparent); } .at:disabled { cursor:default; opacity:.7; }
+.at b { font-size:14px; } .at em { font-style:normal; font-size:11.5px; margin-left:8px; padding:2px 8px; border-radius:99px; background:color-mix(in srgb, var(--c) 16%, transparent); color:var(--c); }
+.at:disabled em { color:var(--muted); } .at.on em { background:var(--c); color:var(--bg); }
+.at span span { display:block; color:var(--muted); font-size:12.5px; } .at span i { display:block; font-style:normal; font-size:12px; color:color-mix(in srgb, var(--c) 55%, var(--muted)); }
+@media (max-width: 1350px) { .selat { width:90px; } }
+@media (max-height: 800px) { .tuile { width:32px; height:32px; } .toolbar .tuile .ico { width:18px; height:18px; } .selat { gap:1px; } }
+
+/* ---------- atelier Mémoire ---------- */
+#memoire { grid-template-rows:auto minmax(0,1fr) 26px; }
+#memoire * { min-width:0; } #me-ruban { display:contents; }
+#memoire :focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
+#memoire button:disabled { opacity:.42; cursor:not-allowed; }
+#me-ruban .tb { width:auto; min-width:70px; padding:0 7px; } #me-ruban .tb .lbl { white-space:nowrap; }
+#memoire .tb[aria-pressed=true] { background:color-mix(in srgb, var(--blue) 14%, transparent); border-color:color-mix(in srgb, var(--blue) 45%, transparent); color:var(--blue); }
+#memoire .corps { display:grid; grid-template-columns:minmax(0,1fr) 330px; min-height:0; }
+#memoire .centre { min-height:0; display:flex; flex-direction:column; } #memoire .pad { flex:1; overflow:auto; padding:16px; }
+#memoire .droite { min-height:0; overflow:auto; padding:14px 16px; border-left:1px solid var(--line); background:var(--panel); }
+#memoire h2 { margin:0 0 10px; font-size:15px; } #memoire h3 { margin:20px 0 8px; font-size:13px; } #memoire .droite p { margin:4px 0 0; color:var(--muted); }
+#memoire .grand { font-size:30px; font-weight:700; letter-spacing:-.02em; line-height:1.1; } #memoire .grand.ok { color:var(--ok); } #memoire .grand.err { color:var(--err); }
+#memoire .note { padding:10px 12px; border-radius:9px; background:var(--panel2); border:1px solid var(--line); margin:8px 0 0; } #memoire .note b { display:block; margin-bottom:2px; } #memoire .note span { display:block; color:var(--muted); overflow-wrap:anywhere; }
+#memoire .note.mal { border-color:color-mix(in srgb, var(--warn) 50%, var(--line)); } #memoire .note.mal b { color:var(--warn); }
+#memoire .bts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; } #memoire .ghost, #memoire .prim { height:32px; }
+#memoire .status .dot { background:var(--blue); }
+/* emplacements et choix d'une lecture */
+#memoire .emps { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line); } #memoire .emps.un { grid-template-columns:1fr; }
+#memoire .emp { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:8px 12px; border-radius:9px; border:1px dashed var(--line2); background:var(--field); text-align:left; }
+#memoire .emp.plein { border-style:solid; } #memoire .emp:hover { border-color:var(--muted); } #memoire .emp.vu { border-color:var(--blue); } #memoire .emp.act, #memoire .emp.drop { border-color:var(--blue); box-shadow:0 0 0 1px var(--blue); }
+#memoire .emp .l { flex:none; width:28px; height:28px; display:grid; place-items:center; border-radius:7px; background:var(--hover); color:var(--ink2); font:600 15px var(--mono); }
+#memoire .emp > span:nth-child(2) { flex:1; } #memoire .emp b { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #memoire .emp small { color:var(--muted); } #memoire .emp > .ico { color:var(--muted); }
+.me-choix { position:fixed; z-index:62; display:flex; flex-direction:column; gap:6px; padding:10px 10px 0; border-radius:11px; border:1px solid var(--line2); background:var(--panel2); box-shadow:var(--shadow); }
+.me-choix .search { flex:none; } #memoire .search:focus-within { border-color:var(--blue); } #memoire .search input:focus-visible { outline:0; }
+.me-choix .liste { flex:1; overflow:auto; margin:0 -6px; padding:0 6px 10px; } .me-choix .fam { display:flex; gap:8px; align-items:baseline; padding:12px 8px 4px; font-size:12px; font-weight:600; } .me-choix .fam small { font-weight:400; color:var(--muted); }
+.me-choix .lec { display:block; width:100%; padding:7px 10px; border-radius:7px; border:1px solid transparent; text-align:left; } .me-choix .lec:hover, .me-choix .lec:focus-visible { background:var(--hover); } .me-choix .lec.on { background:color-mix(in srgb, var(--blue) 14%, transparent); }
+.me-choix .lec b { display:flex; gap:6px; align-items:center; font-weight:500; } .me-choix .lec u { flex:1; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .me-choix .lec small { display:block; color:var(--muted); font-size:11.5px; }
+.me-choix .mk { flex:none; padding:1px 6px; border-radius:5px; background:color-mix(in srgb, var(--blue) 18%, transparent); color:var(--blue); font:600 10.5px var(--mono); }
+.me-choix .bas { flex:none; display:flex; gap:8px; margin:0 -10px; padding:9px 10px; border-top:1px solid var(--line); } .me-choix .rien { margin:0; padding:12px 8px; color:var(--muted); }
+.me-sous { position:fixed; z-index:62; min-width:300px; padding:6px; border-radius:10px; border:1px solid var(--line2); background:var(--panel); box-shadow:var(--shadow); }
+.me-sous button { display:flex; align-items:center; width:100%; height:32px; padding:0 10px; border-radius:6px; color:var(--ink2); white-space:nowrap; } .me-sous button:hover { background:var(--hover); } .me-sous kbd { margin-left:auto; }
+.me-bulle { position:fixed; left:50%; bottom:44px; transform:translateX(-50%); z-index:63; width:max-content; max-width:620px; padding:11px 16px; border-radius:9px; border:1px solid var(--line2); background:var(--panel2); box-shadow:var(--shadow); overflow-wrap:anywhere; }
+/* comparer */
+#memoire .hh, #memoire .hr { display:grid; grid-template-columns:62px minmax(0,1fr) minmax(0,1fr); font-size:12.5px; line-height:22px; white-space:pre; } #memoire .hh { padding:6px 18px 6px 16px; color:var(--muted); border-bottom:1px solid var(--line); }
+#memoire .hr { height:22px; } #memoire .hr > span { overflow:hidden; } #memoire .hr > span:first-child { color:var(--blue); } #memoire .hr s, #memoire .src s { text-decoration:none; color:var(--muted); }
+#memoire .hr i { font-style:normal; font-weight:600; border-radius:3px; } #memoire .hr i.a { background:color-mix(in srgb, var(--err) 20%, transparent); color:var(--err); } #memoire .hr i.b { background:color-mix(in srgb, var(--ok) 18%, transparent); color:var(--ok); }
+#memoire .hr.cur { background:var(--hover); } #memoire .hr.saut { box-shadow:0 -1px 0 var(--line2); }
+#memoire .zone { flex:1; position:relative; min-height:0; } #memoire .vs { position:absolute; inset:0 18px 0 0; overflow:auto; padding-left:16px; } #memoire .vs > div { position:relative; }
+#memoire .plan { position:absolute; right:4px; top:4px; bottom:4px; width:12px; overflow:hidden; cursor:pointer; border-radius:4px; border:1px solid var(--line); background:var(--field); } #memoire .plan i { position:absolute; left:0; right:0; min-height:3px; background:var(--err); }
+#memoire .pied { display:flex; gap:18px; padding:6px 16px; border-top:1px solid var(--line); background:var(--panel); color:var(--muted); white-space:nowrap; overflow:hidden; } #memoire .pied b { color:var(--ink2); font-weight:600; }
+#memoire .zl { display:flex; justify-content:space-between; gap:10px; width:100%; padding:6px 10px; border-radius:6px; font-size:12.5px; } #memoire .zl:hover { background:var(--hover); } #memoire .zl.on { background:color-mix(in srgb, var(--blue) 14%, transparent); color:var(--blue); } #memoire .zl small { color:var(--muted); }
+/* pair / impair */
+#memoire .regl { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); color:var(--muted); } #memoire .regl label { display:flex; gap:8px; align-items:center; } #memoire .regl .search { width:340px; }
+#memoire select, #memoire .f input, #memoire .f textarea { min-height:32px; padding:0 9px; border-radius:7px; border:1px solid var(--line2); background:var(--field); color:var(--ink); font:inherit; }
+#memoire .p0 { color:var(--blue); } #memoire .p1 { color:var(--or); } #memoire .p2 { color:var(--ok); } #memoire .p3 { color:var(--violet); }
+#memoire .src { font-size:13px; line-height:24px; white-space:pre; overflow-x:auto; padding:10px 14px; border-radius:9px; border:1px solid var(--line); background:var(--field); }
+#memoire .sorties { display:grid; grid-template-columns:repeat(auto-fit, minmax(290px,1fr)); gap:12px; margin-top:14px; } #memoire .sorties.haut { margin-top:0; }
+#memoire .sortie { padding:14px; border-radius:10px; border:1px solid var(--line); background:var(--panel); } #memoire .sortie.res { margin-top:14px; } #memoire .sortie h2 { margin:0 0 2px; } #memoire .sortie p { margin:0 0 10px; color:var(--muted); } #memoire .sortie .src { font-size:12px; padding:8px 10px; }
+#memoire .ordre { display:block; width:100%; text-align:left; } #memoire .ordre[aria-pressed=true] { border-color:var(--blue); box-shadow:0 0 0 1px var(--blue); } #memoire .ordre .txt { display:block; margin-top:8px; font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+/* grosse puce */
+#memoire .gp { display:grid; gap:6px; } #memoire .gs { display:grid; grid-template-columns:64px minmax(0,1fr) auto; gap:10px; align-items:center; } #memoire .gs > .mono { color:var(--blue); font-size:12.5px; } #memoire .gs > div { display:flex; }
+#memoire .gs .emp { position:relative; overflow:hidden; min-height:48px; } #memoire .gs .emp > * { position:relative; } #memoire .gs .emp::before { content:''; position:absolute; inset:0 auto 0 0; width:var(--p,0%); background:color-mix(in srgb, var(--blue) 14%, transparent); } #memoire .gs .emp.trop::before { width:100%; background:var(--errbg); }
+#memoire .cav { display:flex; flex-wrap:wrap; gap:10px; } #memoire .cv { width:52px; text-align:center; font-size:12px; font-weight:600; } #memoire .cv div { display:flex; flex-direction:column; justify-content:flex-end; width:26px; height:64px; margin:5px auto; padding:4px; border-radius:7px; border:1px solid var(--line2); background:var(--field); } #memoire .cv.h div { justify-content:flex-start; } #memoire .cv i { height:26px; border-radius:4px; background:var(--muted); } #memoire .cv.h i { background:var(--blue); }
+/* mes lectures */
+#memoire table { width:100%; border-collapse:collapse; } #memoire th, #memoire td { padding:9px 10px; text-align:left; border-bottom:1px solid var(--line); } #memoire th { font-size:12px; font-weight:500; color:var(--muted); white-space:nowrap; } #memoire td button { font-weight:600; text-align:left; overflow-wrap:anywhere; }
+#memoire .centre tbody tr { cursor:pointer; } #memoire .centre tbody tr:hover { background:var(--hover); } #memoire .centre tbody tr.on { background:color-mix(in srgb, var(--blue) 14%, transparent); } #memoire .droite th, #memoire .droite td { padding:5px 8px; }
+#memoire .f { display:grid; gap:10px; } #memoire .f label { display:grid; gap:4px; color:var(--muted); font-size:12px; } #memoire .f .deux { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end; } #memoire .f input, #memoire .f textarea { width:100%; font-size:13px; } #memoire .f textarea { min-height:70px; padding:7px 9px; resize:vertical; }
+#memoire .ck { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; font-size:12px; } #memoire .ck dt { color:var(--muted); } #memoire .ck dd { margin:0; overflow-wrap:anywhere; }
+#memoire .vide { flex:1; min-height:180px; display:grid; place-content:center; justify-items:center; gap:8px; padding:30px; text-align:center; color:var(--muted); } #memoire .vide b { font-size:16px; color:var(--ink); } #memoire .vide .ico { width:34px; height:34px; }
+@media (max-width: 1350px) { #memoire .corps { grid-template-columns:minmax(0,1fr) 290px; } }

@@ -648,13 +648,13 @@ a.lnk:hover, .lnk:hover { text-decoration:underline; }
 /* à droite de la barre d'icônes : programmateur, aide, thème, options */
 .tbright { margin-left:auto; flex:none; display:flex; flex-direction:column; align-items:flex-end; justify-content:center; gap:5px; }
 .tbicons { display:flex; gap:4px; }
-@media (max-width: 1420px) {
+@media (max-width: 1550px) {
   .toolbar { gap:4px; } .tgroup { padding-right:4px; } .tgroup .row { gap:2px; }
   .toolbar .tb { width:67px; } .toolbar .tb .lbl { font-size:11px; }
 }
-@media (max-width: 1350px) {
+@media (max-width: 1440px) {
   .toolbar { padding-left:8px; padding-right:8px; gap:3px; } .tgroup { padding-right:3px; } .tgroup .row { gap:0; }
-  .toolbar .tb { width:61px; padding-left:0; padding-right:0; } .toolbar .tb .lbl { font-size:10.5px; } .toolbar .tbarrow { width:16px; }
+  .toolbar .tb { width:58px; padding-left:0; padding-right:0; } .toolbar .tb .lbl { font-size:10.5px; } .toolbar .tbarrow { width:16px; }
 }
 /* peu de hauteur : barre d'icônes, bandeau et journal plus compacts */
 @media (max-height: 800px) {

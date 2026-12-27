@@ -80,3 +80,6 @@ Atmel
 Lattice
 National
 famille connue
+#programmation .tb:not(.chipop)
+#memoire .emp
+#atMenu, .selat

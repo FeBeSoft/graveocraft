@@ -243,11 +243,11 @@ async function creeJed() {
 async function versPuce() {
   let t; try { t = await jed(); } catch (e) { return refus(e); }
   const c = puceTop(R.puce.nom); if (!c || G.occupe() || !await G.quitteTampon()) return;
-  G.pickChip(c); const mal = await G.loadIntoBuffer(base() + '.jed', null, new TextEncoder().encode(t)); if (mal) return refus(mal); ferme();
+  G.pickChip(c); const mal = await G.loadIntoBuffer(base() + '.jed', null, new TextEncoder().encode(t)); if (mal) return refus(mal); window.GC_ATELIERS.va('programmation');
 }
 
 /* ---------- ouverture et fermeture ---------- */
-const appli = document.querySelector('.app:not(#gal)'), gal = document.getElementById('gal');
+const appli = document.getElementById('programmation'), gal = document.getElementById('gal');
 let prete = null;
 async function prepare() {
   const l = await invoke('logigal_puces'); F = Object.fromEntries(l.familles.map(f => [f.nom, f])); REFS = l.references;
@@ -262,19 +262,19 @@ async function ouvre() {
   appli.hidden = true; gal.hidden = false; API.actif = true; dessine(); pied(); if (vue === 'code') $('src').focus({ preventScroll: true });
 }
 function ferme() { fermeAc(); $('menu').hidden = true; gal.hidden = true; appli.hidden = false; API.actif = false; G.retour(); }
+const aide = () => { vue = 'langage'; dessine(); $('vue').scrollTop = 0; };
 /** Clavier quand la fenêtre est ouverte. Rend vrai si la touche est prise. */
 function touche(e) {
   const k = e.key.toLowerCase(), c = e.ctrlKey && !e.altKey;
-  if (e.key === 'F1') { vue = 'langage'; dessine(); $('vue').scrollTop = 0; }
-  else if (c && k === 'e') ferme(); else if (c && k === 'o') ouvreFic(); else if (c && k === 's') sauve(e.shiftKey);
+  if (e.key === 'F1') aide();
+  else if (c && k === 'e') window.GC_ATELIERS.va('programmation'); else if (c && k === 'o') ouvreFic(); else if (c && k === 's') sauve(e.shiftKey);
   else if (e.key === 'Escape') { $('menu').hidden = true; return; }
   else if (/^F([2-9]|10)$/.test(e.key) || c && /^[fgkbip]$/.test(k)) { /* touches de la programmation, sans effet ici */ }
   else return;
   e.preventDefault();
 }
 
-$('retour').onclick = ferme; $('neuf').onclick = neuf; $('ouvre').onclick = ouvreFic; $('sauve').onclick = () => sauve(false); $('jed').onclick = creeJed; $('envoi').onclick = versPuce;
-$('theme').onclick = () => document.getElementById('themeBtn').click(); $('aide').onclick = () => { vue = 'langage'; dessine(); $('vue').scrollTop = 0; };
+$('neuf').onclick = neuf; $('ouvre').onclick = ouvreFic; $('sauve').onclick = () => sauve(false); $('sous').onclick = () => sauve(true); $('jed').onclick = creeJed; $('envoi').onclick = versPuce;
 $('ex').onclick = async e => {
   const m = $('menu'), b = e.currentTarget.getBoundingClientRect(); if (!m.hidden) { m.hidden = true; return; }
   const l = await exemples(); m.innerHTML = l.map(([n], i) => `<button data-x="${i}" data-notr>${esc(n)}</button>`).join(''); m.style.left = Math.min(b.left, innerWidth - 240) + 'px'; m.style.top = b.bottom + 4 + 'px'; m.hidden = false; m.firstElementChild.focus();
@@ -321,5 +321,5 @@ $('insp').onchange = async e => {
   if (s && Number.isInteger(v) && v >= 0) for (const [k, i] of g.sig.entries()) await geste('niveau', { signal: i, valeur: Math.floor(v / g.poids[k]) % 2 === 1 }); else brochage();
 };
 
-const API = window.GC_LOGIGAL = { actif: false, ouvre, ferme, touche, async recoit(f, o) { await (prete ??= prepare()); if (!await quitte()) return; const mal = recoit(f, o); if (!mal) await ouvre(); return mal; } };
+const API = window.GC_LOGIGAL = { actif: false, ouvre, ferme, touche, aide, async recoit(f, o) { await (prete ??= prepare()); if (!await quitte()) return; const mal = recoit(f, o); if (!mal) await window.GC_ATELIERS.va('gal'); return mal; } };
 })();

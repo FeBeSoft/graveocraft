@@ -10,6 +10,7 @@
 
 mod dialogue;
 mod equations;
+mod lectures;
 mod rapport;
 mod web;
 
@@ -530,6 +531,13 @@ fn main() {
             write_file,
             read_file,
             check_update,
+            lectures::lectures_liste,
+            lectures::lecture_lire,
+            lectures::lecture_ranger,
+            lectures::lecture_bin,
+            lectures::lecture_modifier,
+            lectures::lecture_retirer,
+            lectures::lectures_dossier,
             equations::logigal_puces,
             equations::logigal_analyse,
             equations::logigal_geste,
