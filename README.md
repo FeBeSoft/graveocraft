@@ -40,7 +40,7 @@ La bêta **0.1.1** du 27/12/2026 est dans les [Releases](https://github.com/FeBe
 
 ## Puces prises en charge / Supported chips
 
-Avec le **TOP853**, 112 références sont prises en charge, dont 12 essayées sur de vraies puces :
+Avec le **TOP853**, 112 références sont prises en charge, dont 14 essayées sur de vraies puces :
 
 | Famille / Family | Essayées / Tested |
 | --- | --- |
@@ -48,11 +48,12 @@ Avec le **TOP853**, 112 références sont prises en charge, dont 12 essayées su
 | Flash | SST39SF010A, SST39SF040 |
 | EEPROM parallèle / Parallel EEPROM | CAT28C64 |
 | Microcontrôleur / Microcontroller | AT89C2051 |
+| PLD / GAL | ATF16V8B, GAL20V8B |
 | SRAM (test) | 62256, 628128, 628512 |
 
-Les autres suivent la même méthode mais n'ont pas encore été validées, et les EPROM 27C256 n'ont été essayées qu'en lecture. Les GAL ATF16V8B et GAL20V8B se lisent et s'enregistrent en fichier JEDEC (.jed), sans écriture pour l'instant. Le reste de la liste est marqué « À venir ».
+Les autres suivent la même méthode mais n'ont pas encore été validées, et les EPROM 27C256 n'ont été essayées qu'en lecture. Les GAL ATF16V8B et GAL20V8B se lisent, s'effacent et se programment à partir d'un fichier JEDEC (.jed), sans toucher à leur fusible de protection. Le reste de la liste est marqué « À venir ».
 
-*112 part numbers are supported with the TOP853, 12 of them tested on real chips (table above). The others use the same method but have not been validated yet, and 27C256 EPROMs have only been tested for reading. The ATF16V8B and GAL20V8B GALs can be read and saved as JEDEC (.jed) files, but not written yet. The rest of the list is marked as coming later.*
+*112 part numbers are supported with the TOP853, 14 of them tested on real chips (table above). The others use the same method but have not been validated yet, and 27C256 EPROMs have only been tested for reading. The ATF16V8B and GAL20V8B GALs can be read, erased and programmed from a JEDEC (.jed) file; their security fuse is never touched. The rest of the list is marked as coming later.*
 
 La [liste complète par familles](https://graveocraft.fe-be.fr/#puces) est sur le site. Si vous essayez une autre puce, le logiciel vous propose un rapport à nous envoyer.
 

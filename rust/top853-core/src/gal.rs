@@ -1,6 +1,6 @@
 //! GAL 16V8 et 20V8 : fusibles relevés sur les captures de l'ATF16V8B et de la GAL20V8B.
-//! L'effacement et la programmation de l'ATF16V8B sont ceux de la capture. Ceux de la GAL20V8B n'ont pas été capturés :
-//! même déroulé, P/V sur la broche 22, tension et durées lues dans la puce (ligne 58).
+//! L'effacement et la programmation de l'ATF16V8B sont ceux de la capture. Ceux de la GAL20V8B n'ont pas été capturés mais
+//! essayés sur une vraie puce : même déroulé, P/V sur la broche 22, tension et durées lues dans la puce (ligne 58).
 //!
 //! Sous tension de lecture, la GAL se lit ligne par ligne : numéro de ligne sur 6 broches, front bas de STB
 //! (ZIF 21), puis un bit par coup d'horloge (ZIF 18). Pour écrire, les bits entrent par SDIN (ZIF 19) avec P/V à 1
@@ -107,7 +107,7 @@ fn up(dev: &mut Top853, c: Chip) -> Result<()> {
     dev.raw(&format!("0e15{:02x}00", w.vcc), "VCC")?;
     dev.raw("1b1b1a", "")?;
     check_power(dev)?;
-    dev.raw(&format!("0e14{:02x}00", w.vpp), &format!("{} V sur la broche {}", c.vpp / 10, w.vpp - w.socket.pin1 + 1))?;
+    dev.raw(&format!("0e14{:02x}00", w.vpp), &format!("{} V sur la broche {}", f32::from(c.vpp) / 10.0, w.vpp - w.socket.pin1 + 1))?;
     dev.raw("1b1b1b", "attente 30 ms")
 }
 fn down(dev: &mut Top853) -> Result<()> {
