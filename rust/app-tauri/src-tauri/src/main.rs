@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Étape de la version, affichée après le numéro : à mettre à jour à chaque publication (vide pour une version finale).
-const STAGE: &str = "bêta 20261227";
+const STAGE: &str = "bêta 20261228";
 
 struct AppState {
     drivers: Vec<Driver>,

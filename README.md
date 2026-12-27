@@ -29,32 +29,40 @@ L'interface est indépendante du matériel : chaque programmateur est géré par
 
 <p align="center">
   <img src="images/capture.jpg" alt="Capture de GravéoCraft" width="800"><br>
-  <sub>La 0.1.1 bêta / The 0.1.1 beta</sub>
+  <sub>La 0.2.0 bêta / The 0.2.0 beta</sub>
 </p>
+
+## Trois ateliers / Three workspaces
+
+- **Programmation** : lire, effacer, écrire et vérifier une puce avec le TOP853, seul ou guidé par le mode « Pas à pas ».
+- **Mémoire** : comparer deux lectures, séparer ou recombiner des octets pairs et impairs, mettre plusieurs ROM dans une puce, ranger ses lectures avec une fiche. Aucun programmateur n'est nécessaire.
+- **GAL** : décrire une GAL en [LogiGAL](https://graveocraft.fe-be.fr/logigal/), la simuler, créer le fichier .jed ou relire un .jed existant. « Analyser » retrouve les équations d'une ATF16V8B sans mémoire en mesurant ses broches.
+
+*Programming: read, erase, write and verify a chip with the TOP853, on your own or step by step. Memory: compare dumps, split or merge even and odd bytes, put several ROMs in one chip, file your dumps; no programmer needed. GAL: describe a GAL in [LogiGAL](https://graveocraft.fe-be.fr/logigal/), simulate it, create the .jed file or read an existing one back; Analyse recovers the equations of a combinational ATF16V8B by measuring its pins.*
 
 ## Télécharger / Download
 
-La bêta **0.1.1** du 27/12/2026 est dans les [Releases](https://github.com/FeBeSoft/graveocraft/releases) : un zip pour Windows 11 (64 bits), sans installation. Dézippez tout le dossier et lancez `GraveoCraft.exe`. L'exe est signé (certificat Certum au nom d'Emmanuel FIRRE), mais Windows peut encore afficher un avertissement au premier lancement, le temps que le logiciel soit connu.
+La bêta **0.2.0** du 28/12/2026 est dans les [Releases](https://github.com/FeBeSoft/graveocraft/releases) : un zip pour Windows 11 (64 bits), sans installation. Dézippez tout le dossier et lancez `GraveoCraft.exe`. L'exe est signé (certificat Certum au nom d'Emmanuel FIRRE), mais Windows peut encore afficher un avertissement au premier lancement, le temps que le logiciel soit connu.
 
 *Beta for Windows 11 64-bit, no installer, signed. Windows may still show a warning on first launch. Interface in French and English.*
 
 ## Puces prises en charge / Supported chips
 
-Avec le **TOP853**, 112 références sont prises en charge, dont 15 essayées sur de vraies puces :
+Avec le **TOP853**, 118 références sont prises en charge, dont 17 essayées sur de vraies puces :
 
 | Famille / Family | Essayées / Tested |
 | --- | --- |
 | EEPROM série / Serial EEPROM | 24C65, AT24C64, 24LC16, 24LC256, AT93C66 (512x8) |
-| EPROM (UV) | M27C256B (Am27C256-12.75V) |
+| EPROM (UV) | M27C256B (Am27C256-12.75V), M27C512 |
 | Flash | SST39SF010A, SST39SF040 |
-| EEPROM parallèle / Parallel EEPROM | CAT28C64 |
+| EEPROM parallèle / Parallel EEPROM | CAT28C64, W27C512 |
 | Microcontrôleur / Microcontroller | AT89C2051 |
 | PLD / GAL | ATF16V8B, GAL20V8B |
 | SRAM (test) | 62256, 628128, 628512 |
 
 Les autres suivent la même méthode mais n'ont pas encore été validées. Les GAL ATF16V8B et GAL20V8B se lisent, s'effacent et se programment à partir d'un fichier JEDEC (.jed), sans toucher à leur fusible de protection. Le reste de la liste est marqué « À venir ».
 
-*112 part numbers are supported with the TOP853, 15 of them tested on real chips (table above). The others use the same method but have not been validated yet. The ATF16V8B and GAL20V8B GALs can be read, erased and programmed from a JEDEC (.jed) file; their security fuse is never touched. The rest of the list is marked as coming later.*
+*118 part numbers are supported with the TOP853, 17 of them tested on real chips (table above). The others use the same method but have not been validated yet. The ATF16V8B and GAL20V8B GALs can be read, erased and programmed from a JEDEC (.jed) file; their security fuse is never touched. The rest of the list is marked as coming later.*
 
 La [liste complète par familles](https://graveocraft.fe-be.fr/#puces) est sur le site. Si vous essayez une autre puce, le logiciel vous propose un rapport à nous envoyer.
 
