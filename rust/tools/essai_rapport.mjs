@@ -26,6 +26,11 @@ const essais = {
     for (const x of ['SST_SST39SF010', 'SST39SF010A 70-4C-PHE', 'DIP32', 'PSST', '081D', 'Réussie', 'v0.1.0 bêta 20261227', 'top853 ver6.00', 'Vérification OK', '18:19:35']) assert(t.includes(x), x); },
   'ni trames, ni chemins de fichiers'() { const t = R.texte(base()); for (const x of ['0A 1D 86', 'jean', 'serveur']) assert(!t.includes(x), x); },
   'une remarque vide ne laisse pas de ligne'() { assert(!R.texte(base()).includes('Remarque')); assert(R.texte({ ...base(), remarque: 'ok' }).includes('Remarque : ok')); },
+  'nom ou pseudo : seulement s’il est saisi, aussi dans l’e-mail et l’envoi direct'() {
+    assert(!R.texte({ ...base(), nom: '  ' }).includes('remerciements'));
+    const d = { ...base(), nom: ' Zed80 ' }, l = 'À citer dans les remerciements : Zed80';
+    assert(R.texte(d).includes(l + '\r\n')); assert(R.envoi(d).texte.includes(l)); assert(decodeURIComponent(R.mail('a@b.fr', d)).includes(l));
+  },
   'un échec est écrit comme un échec'() { const t = R.texte({ ...base(), ok: false }); assert(t.includes('Échec')); assert(!t.includes('Réussie')); },
   'traduit ligne par ligne'() { const t = R.texte(base(), s => ({ Puce: 'Chip', Réussie: 'Successful' }[s] || s), ': '); assert(t.includes('Chip: SST39SF010')); assert(t.includes('Successful')); },
   'nom de fichier sans caractère interdit'() { assert.equal(R.nom({ ...base(), chip: { name: 'Am27C256-12.75V / x' } }, new Date(2026, 11, 27, 9, 5)), 'rapport_Am27C256-12.75V_x_20261227_0905.txt'); },

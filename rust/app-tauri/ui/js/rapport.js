@@ -1,7 +1,7 @@
 /* GravéoCraft : rapport de programmation d'une puce non testée.
    Texte seul, montré à l'utilisateur, qui l'envoie lui-même (bouton « Envoyer » ou e-mail). Il ne contient ni les données
    de la puce, ni chemin de fichier, ni trame USB.
-   `d` : { chip, app, driver, firmware, os, date, op, ok, detail, log, marquage, remarque }. */
+   `d` : { chip, app, driver, firmware, os, date, op, ok, detail, log, marquage, remarque, nom }. */
 window.GCRapport = (() => {
   const CHEMIN = /[A-Za-z]:[\\/]|\\\\|\/\/|%[A-Z]+%/;
   const MAIL_MAX = 1900;   // au-delà, Windows ou la messagerie coupe l'adresse
@@ -18,6 +18,7 @@ window.GCRapport = (() => {
       l('Puce', c.name), l('Fabricant', c.maker), l('Référence dans la liste', c.key), l('Marquage lu sur la puce', (d.marquage || '').trim()),
       l('Boîtier', c.package), l('Taille', c.size ? `${c.size} ${t('octets')}` : ''), l('Algorithme', c.algo), l('Broche 1 en face de', c.pin1 ? 'ZIF ' + c.pin1 : ''),
       '', l('Opération', t(d.op)), l('Résultat', t(d.ok ? 'Réussie' : 'Échec')), l('Détail', t(d.detail || '')), l('Date', d.date), l('Remarque', (d.remarque || '').trim()),
+      l('À citer dans les remerciements', (d.nom || '').trim()),
       '', l('GravéoCraft', d.app), l('Programmateur', d.driver), l('Firmware', d.firmware), l('Windows', d.os),
     ].filter(x => x != null);
   }

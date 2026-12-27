@@ -1094,7 +1094,7 @@ const rep = { d: null, vus: new Set(), envoi: false };
 const REP_CODES = {
   envoye: 'Rapport envoyé, merci !', deja: 'Ce rapport a déjà été envoyé, merci !',
   limite: "Trop de rapports envoyés pour l'instant. Réessaie plus tard ou prépare l'e-mail.",
-  lien: "Enlève l'adresse web de la remarque ou du marquage, puis recommence.",
+  lien: "Enlève l'adresse web de ce que tu as saisi, puis recommence.",
   taille: "Le rapport est trop long pour l'envoi direct. Prépare l'e-mail.",
   reseau: "Le site ne répond pas : le rapport n'est pas parti. Réessaie plus tard ou prépare l'e-mail.",
 };
@@ -1121,7 +1121,7 @@ async function programReport(opts = {}) {
 }
 function openReport(d) {
   rep.d = { ...d, app: appVer(), driver: `${S.drv.name} ${V(S.drv.version)}`, firmware: S.ident?.version || '', os: navigator.userAgent.match(/Windows NT [\d.]+/)?.[0] || '', date: new Date().toLocaleString('fr-FR') };
-  $('repChip').textContent = d.chip.name; $('repMark').value = $('repNote').value = ''; $('repIgn').checked = false;
+  $('repChip').textContent = d.chip.name; $('repMark').value = $('repNote').value = $('repNom').value = ''; $('repIgn').checked = false;
   repEtat(''); $('repSend').disabled = rep.envoi; renderReport(); openWnd('wRep'); $('repMark').focus();
 }
 /** Message sous le rapport : `ok`, `bad` ou neutre ; `mail` montre la consigne de l'e-mail. */
@@ -1129,9 +1129,9 @@ function repEtat(texte, etat = '', mail = false) {
   $('repState').textContent = texte; $('repState').className = 'repok ' + etat; $('repState').style.display = texte ? '' : 'none';
   $('repDone').style.display = mail ? '' : 'none';
 }
-const repArgs = () => [{ ...rep.d, marquage: $('repMark').value, remarque: $('repNote').value }, tr, window.GC_I18N.code === 'fr' ? ' : ' : ': '];
+const repArgs = () => [{ ...rep.d, marquage: $('repMark').value, remarque: $('repNote').value, nom: $('repNom').value }, tr, window.GC_I18N.code === 'fr' ? ' : ' : ': '];
 const renderReport = () => { $('repText').textContent = GCRapport.texte(...repArgs()); };
-$('repMark').oninput = $('repNote').oninput = () => { renderReport(); $('repSend').disabled = rep.envoi; };
+$('repMark').oninput = $('repNote').oninput = $('repNom').oninput = () => { renderReport(); $('repSend').disabled = rep.envoi; };
 const repSave = () => saveOut('save_file', { name: GCRapport.nom(rep.d), bytes: Array.from(new TextEncoder().encode('\ufeff' + GCRapport.texte(...repArgs()))), kind: 'txt' }).catch(e => log('err', e));
 $('repIgn').onchange = e => repNote(rep.d.chip, 'ignore', e.target.checked);
 $('repSave').onclick = async () => { const p = await repSave(); if (p) log('ok', 'Rapport enregistré : ' + p); };
@@ -1649,7 +1649,7 @@ const HELP = {
   signets: ['Signets, recherche, structure', `<p>Bouton <b>Signets</b> de la barre du tampon. Trois onglets :</p><p><b>Signets</b> : des repères nommés sur une adresse ou une plage (${kb('Ctrl B')}), soulignés en couleur dans le tampon. Ils sont gardés dans les projets et les images .gci.</p><p><b>Recherche</b> : la liste des occurrences, avec les octets autour.</p><p><b>Structure</b> : un modèle décode les zones connues d'une ROM (vecteurs Z80, 8051, 6502, 68000, en-tête MSX, ROM d'extension PC…) et vérifie les valeurs attendues. Les modèles sont dans library\\templates.json : on peut en ajouter.</p>`],
   inspecteur: ['Inspecteur', `<p>Bouton à droite des flèches annuler / rétablir, ou ${kb('Ctrl I')}. La fenêtre montre les octets à partir du curseur lus de plusieurs façons : sur 8 bits (non signé, signé, binaire, caractère), puis sur 16 et 32 bits, octet faible d'abord (Z80, 8051, x86, AVR) ou octet fort d'abord (68000), en entier ou en flottant.</p><p>Exemple : <span class="mono">00 C0</span> se lit <span class="mono">C000</span> octet faible d'abord, une adresse de saut Z80.</p><p>Taper une valeur puis ${kb('Entrée')} écrit les octets correspondants ; ${kb('Ctrl Z')} annule.</p>`],
   serie: ['Programmation en série', `<p>Bouton <b>Série</b> de la barre d'outils. Pour programmer plusieurs puces identiques, chacune avec son numéro de série : adresse dans le tampon, format (binaire octet faible ou fort d'abord, BCD, texte décimal ou hexadécimal), taille, premier numéro et pas.</p><p>Pour chaque puce : GravéoCraft place le numéro dans le tampon, écrit toute la puce, vérifie, puis passe au numéro suivant et attend la puce suivante (${kb('Entrée')}). Pour les EEPROM I²C, il peut détecter tout seul qu'une puce a été retirée puis remise.</p><p>En cas d'échec : refaire le même numéro, le passer, ou arrêter. Le prochain numéro est gardé dans les réglages et dans le projet, pour reprendre plus tard. La zone du numéro reprend son contenu d'origine à la fin.</p>`],
-  rapport: ['Rapport de programmation', `<p>Après la programmation d'une puce marquée « Même famille », GravéoCraft propose un rapport : puce, résultat, versions et dernières lignes du journal. Tu peux y ajouter le marquage lu sur la puce et une remarque.</p><p>Il ne contient ni les données de la puce, ni tes dossiers. <b>Envoyer</b> le transmet à FeBe par le site graveocraft.fe-be.fr. Sans connexion, <b>Préparer l'e-mail</b> enregistre le fichier puis ouvre ta messagerie : joins le fichier et envoie-le. Rien ne part tout seul.</p><p>Un rapport déjà envoyé n'est plus proposé pour la même puce, sauf une réussite après un échec. Coche <b>Ignorer cette puce</b> pour ne plus en avoir pour ce modèle, ou décoche l'option dans Options › Opérations › Rapport.</p>`],
+  rapport: ['Rapport de programmation', `<p>Après la programmation d'une puce marquée « Même famille », GravéoCraft propose un rapport : puce, résultat, versions et dernières lignes du journal. Tu peux y ajouter le marquage lu sur la puce et une remarque. Si tu veux être cité dans les remerciements, ajoute ton nom ou un pseudo : c'est facultatif.</p><p>Il ne contient ni les données de la puce, ni tes dossiers. <b>Envoyer</b> le transmet à FeBe par le site graveocraft.fe-be.fr. Sans connexion, <b>Préparer l'e-mail</b> enregistre le fichier puis ouvre ta messagerie : joins le fichier et envoie-le. Rien ne part tout seul.</p><p>Un rapport déjà envoyé n'est plus proposé pour la même puce, sauf une réussite après un échec. Coche <b>Ignorer cette puce</b> pour ne plus en avoir pour ce modèle, ou décoche l'option dans Options › Opérations › Rapport.</p>`],
   projets: ['Projets', `<p>Un projet (.gcp) garde ensemble la puce, le fichier source (son chemin, pas une copie), les options du tampon et des opérations, les réglages du programmateur, les signets et le modèle de structure.</p><p>À l'ouverture, GravéoCraft choisit la puce, recharge le fichier (même s'il a été recompilé entre-temps) et remet les options. Si le tampon n'a pas de fichier (lecture d'une puce), ses données sont gardées dans le projet.</p><p>Menu de la flèche à droite d'Enregistrer : Enregistrer le projet, Enregistrer le projet sous, Fermer le projet.</p>`],
   comparaison: ['Comparaison', `<p>Source à gauche, puce (ou fichier) à droite, différences en rouge, liste des adresses à droite. Précédente / Suivante parcourent les divergences.</p><p>« Reprogrammer les octets différents » réécrit seulement ces octets puis vérifie.</p>`],
   journal: ['Journal', `<p>Les dernières lignes sont en bas de l'écran ; un clic ouvre le journal complet : recherche, filtres par type (trames USB comprises), copier, enregistrer, effacer.</p>`],
