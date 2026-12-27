@@ -8,6 +8,7 @@
 // Pas de console noire, même en version de développement : tout passe par le journal de l'interface.
 #![windows_subsystem = "windows"]
 
+mod dialogue;
 mod rapport;
 mod web;
 
@@ -356,8 +357,8 @@ struct OpenedFile {
 /// Choisit et lit un fichier (.bin, .hex…). Titre et filtres viennent de l'interface, déjà traduits.
 #[tauri::command]
 async fn open_file(app: AppHandle, state: State<'_, AppState>, title: String, filters: Vec<(String, Vec<String>)>) -> Result<Option<OpenedFile>, String> {
-    let dlg = filters.iter().fold(rfd::FileDialog::new().set_title(title).set_directory(&state.paths.documents), |d, (l, e)| d.add_filter(l, e));
-    let Some(path) = dlg.pick_file() else { return Ok(None) };
+    let choice = dialogue::Choice { title: Some(title), dir: Some(state.paths.documents.clone()), name: None, filters };
+    let Some(path) = dialogue::open(choice).await else { return Ok(None) };
     let bytes = read_steps(app, path.clone()).await?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     Ok(Some(OpenedFile { name, path: path.display().to_string(), bytes }))
@@ -377,7 +378,8 @@ async fn save_file(app: AppHandle, state: State<'_, AppState>, name: String, byt
         _ => (&state.paths.documents, &["bin"]),
     };
     let _ = std::fs::create_dir_all(dir);
-    let Some(path) = rfd::FileDialog::new().set_directory(dir).set_file_name(&name).add_filter(label, ext).save_file() else {
+    let filters = vec![(label, ext.iter().map(|e| e.to_string()).collect())];
+    let Some(path) = dialogue::save(dialogue::Choice { title: None, dir: Some(dir.into()), name: Some(name), filters }).await else {
         return Ok(None);
     };
     let shown = path.display().to_string();
@@ -426,7 +428,8 @@ fn datasheet_folder(state: State<AppState>) -> Result<String, String> {
 /// Copie un PDF choisi par l'utilisateur dans sa bibliothèque, sous le nom de la puce. Ne remplace jamais un PDF déjà là.
 #[tauri::command]
 async fn add_datasheet(state: State<'_, AppState>, name: String, title: String, label: String) -> Result<Option<String>, String> {
-    let Some(pdf) = rfd::FileDialog::new().set_title(title).add_filter(label, &["pdf"]).pick_file() else { return Ok(None) };
+    let choice = dialogue::Choice { title: Some(title), dir: None, name: None, filters: vec![(label, vec!["pdf".into()])] };
+    let Some(pdf) = dialogue::open(choice).await else { return Ok(None) };
     copy_datasheet(&pdf, &state.paths.user_library.join("datasheets"), &name).map(|p| Some(p.display().to_string()))
 }
 
