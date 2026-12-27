@@ -8,7 +8,7 @@ const nb = (n, m) => `${n} ${m}${n > 1 ? 's' : ''}`, cle = s => s.toLowerCase();
 const MOT = { vert: 'Programmable', orange: 'Possible, pas encore', rouge: 'Pas avec le TOP853' }, CB = { vert: 'ok', orange: 'orange', rouge: 'err' };
 const ORDRE = ['16V8', '20V8', '22V10', '18V10', '20RA10', '20XV10', '24V10', '26CV12', '6001'];
 /** Mots du langage : français, anglais. */
-const TETES = [['puce', 'chip'], ['broche', 'pin'], ['groupe', 'group'], ['variable', 'let'], ['table', 'table'], ['essai', 'test']];
+const TETES = [['puce', 'chip'], ['broche', 'pin'], ['groupe', 'group'], ['variable', 'let'], ['table', 'table'], ['essai', 'test'], ['machine', 'machine'], ['état', 'state', 'etat'], ['si', 'if'], ['sinon', 'else']];
 const OPS = new Set(['et', 'ou', 'oux', 'non', 'dans', 'and', 'or', 'xor', 'not', 'in']), CMDES = new Set(['valide', 'horloge', 'raz', 'rau', 'enable', 'clock', 'reset', 'preset']);
 const CLE_TEXTE = 'gc-logigal';
 /** Le journal est caché par cette fenêtre : une erreur s'affiche aussi dans un message. */
@@ -32,6 +32,7 @@ async function maj() {
     noms = new Map(); sorties = new Map(R.sorties.map(o => [o.s, o]));
     R.signaux.forEach((s, i) => noms.set(cle(s.nom), { genre: 'broche', i, ...s }));
     R.groupes.forEach(g => noms.set(cle(g.nom), { genre: 'groupe', ...g })); R.variables.forEach(v => noms.set(cle(v), { genre: 'variable', nom: v }));
+    R.machines.forEach(m => { const g = noms.get(cle(m.nom)); if (g) g.machine = m; m.etats.forEach(e => noms.set(cle(e.nom), { genre: 'etat', nom: e.nom, code: e.code, machine: m })); });
     dessine(); pied(); if (frappe && !acI) propose(false); frappe = false;
   } catch (e) { log('err', 'LogiGAL : ' + e); } finally { enCours = false; }
 }
@@ -51,7 +52,7 @@ function colore(ap = null) {
     const cl = Array(t.length + 1).fill(''), fa = Array(t.length + 1).fill('');
     for (const m of t.matchAll(mots)) {
       const k = m[3] && cle(m[3]), tete = k && !t.slice(0, m.index).trim() && !/^\s*(:?=|\.|,)/.test(t.slice(m.index + k.length));
-      const s = k && nomme(k), c = m[1] ? 'cm' : m[2] ? 'nb' : m[4] ? 'o' : OPS.has(k) ? 'o' : tete && (TETES.some(x => x.includes(k)) || k === 'autres' || k === 'others') || t[m.index - 1] === '.' && CMDES.has(k) || k === 'horloge' || k === 'clock' && !s ? 'k' : s?.sortie ? 'so' : '';
+      const s = k && nomme(k), c = m[1] ? 'cm' : m[2] ? 'nb' : m[4] ? 'o' : OPS.has(k) ? 'o' : tete && (TETES.some(x => x.includes(k)) || k === 'autres' || k === 'others') || t[m.index - 1] === '.' && CMDES.has(k) || k === 'horloge' || k === 'clock' && !s ? 'k' : s?.sortie ? 'so' : s?.genre === 'etat' ? 'eta' : '';
       const la = ap && k === cle(ap.n) && s && c !== 'k' && !/(^|[^.])\.$/.test(t.slice(0, m.index)) ? ' ren-la' : '';
       if (c || la) cl.fill(c + la, m.index, m.index + m[0].length);
     }
@@ -102,8 +103,8 @@ function dessine() {
 function vNoms() {
   const l = [...R.signaux].sort((a, b) => a.b - b.b).map(s => { const o = R.sorties.find(o => R.signaux[o.s] === s);
     return [s.nom, s.sortie ? 'so' : '', s.b, o ? o.reg ? 'Sortie à mémoire' : 'Signal de sortie' : s.b === R.horloge ? 'Horloge' : s.b === oe() ? 'Validation des sorties' : s.vu ? "Signal d'entrée" : 'Pas utilisé', s.b === R.horloge ? '' : s.bas ? 'Actif à 0' : 'Actif à 1']; });
-  const g = R.groupes.map(g => [g.nom, '', '', 'Groupe', g.sig.map(i => R.signaux[i].nom)]), v = R.variables.map(n => [n, '', '', "Bout d'équation", '']), t = [...l, ...g, ...v];
-  if (!t.length) return '<div class="vide">Aucun nom pour le moment. Ils viennent des lignes « broche », « groupe » et « variable » du code.</div>';
+  const g = R.groupes.map(g => [g.nom, '', '', noms.get(cle(g.nom))?.machine ? 'Machine à états' : 'Groupe', g.sig.map(i => R.signaux[i].nom)]), v = R.variables.map(n => { const e = noms.get(cle(n)); return e?.genre === 'etat' ? [n, 'eta', '', 'État', [`${e.machine.nom} = ${e.code}`]] : [n, '', '', "Bout d'équation", '']; }), t = [...l, ...g, ...v];
+  if (!t.length) return '<div class="vide">Aucun nom pour le moment. Ils viennent des lignes « broche », « groupe », « machine » et « variable » du code.</div>';
   return `<table class="noms"><thead><tr><th>Nom</th><th>Broche</th><th>Rôle</th><th></th></tr></thead><tbody>${t.map(([n, c, b, r, x], i) => `<tr><td><input data-r="${i}" data-nom="${esc(n)}" data-notr class="${c}" value="${esc(n)}" aria-label="Nom" spellcheck="false" autocomplete="off" maxlength="60"></td><td>${b}</td><td>${r}</td><td${Array.isArray(x) ? ` class="mono" data-notr>${esc(x.join(', '))}` : `>${x}`}</td></tr>`).join('')}</tbody></table><p class="vide">Change un nom puis valide avec Entrée : il est remplacé partout dans le code, sauf dans les remarques.</p>`;
 }
 const vDiag = () => R.diag.length ? R.diag.map(d => `<button class="d" data-l="${d.l}" data-c="${d.c}"><span class="dot ${d.grave === 'erreur' ? 'err' : 'warn'}"></span><span class="li">ligne ${d.l + 1}</span><span>${esc(d.msg)}</span>${d.aide ? `<small>${esc(d.aide)}</small>` : ''}</button>`).join('') : '<div class="vide">Rien à signaler. Les fautes apparaîtront ici et seront soulignées dans le code.</div>';
@@ -134,6 +135,9 @@ const LANGAGE = [
   ['adresse dans 0x8000..0x9FFF', 'address in 0x8000..0x9FFF', "Vrai si l'adresse tombe dans la plage. Pour une seule valeur : adresse = 0x8000."],
   ['variable accès = RD ou WR', 'let access = RD or WR', "Un nom pour un bout d'équation qui revient souvent."],
   ['table D3..D0 -> SA, SB\n  0      -> 10\n  1..5   -> 01\n  autres -> --', 'table D3..D0 -> SA, SB\n  0      -> 10\n  1..5   -> 01\n  others -> --', 'Table de vérité. Le tiret laisse le choix à la réduction.'],
+  ['machine FEU = Q1, Q0\n  si RAZ -> ARRET\nétat ARRET\n  si FINI -> PASSE\nétat PASSE\n  si FINI -> ARRET\nautres -> ARRET', 'machine LIGHT = Q1, Q0\n  if CLR -> HALT\nstate HALT\n  if DONE -> GO\nstate GO\n  if DONE -> HALT\nothers -> HALT', "Machine à états. Au front d'horloge, le premier passage dont la condition est vraie a lieu ; s'il n'y en a pas, l'état ne change pas. Un passage écrit avant le premier état vaut pour tous."],
+  ['état PASSE = 2\n  si A -> RALENTI\n  sinon -> ARRET', 'state GO = 2\n  if A -> SLOW\n  else -> HALT', "Les états comptent à partir de 0, sauf si tu donnes la valeur. « sinon » sert quand aucune condition du dessus n'est vraie."],
+  ['VERT = PASSE\nessai FINI horloge -> PASSE', 'GREEN = GO\ntest DONE clock -> GO', "Le nom d'un état s'emploie dans les équations et dans les essais. FEU = PASSE veut dire la même chose."],
   ['D7..D0.valide = LECTURE', 'D7..D0.enable = READ', "Sorties trois états : coupées tant que l'équation est fausse."],
   ['Q3..Q0.raz = RESET\nQ3..Q0.rau = SET', 'Q3..Q0.reset = CLEAR\nQ3..Q0.preset = SET', 'Remise à 0 et à 1 des mémoires, sur 22V10 et 20RA10. Une seule de chaque pour toute une 22V10.'],
   ['Q0.horloge = H', 'Q0.clock = CLK', 'Horloge propre à chaque sortie, sur 20RA10.'],
@@ -142,7 +146,7 @@ const LANGAGE = [
   ['essai -> D0=Z', 'test -> D0=Z', 'Vérifie que la sortie est coupée.'],
   ['# remarque', '# remark', 'Tout ce qui suit est ignoré. Accents permis partout, majuscules ou minuscules sans importance.'],
 ];
-const vLangage = () => `<div class="lg">${LANGAGE.map(([fr, en, t]) => `<div><code data-notr>${esc(mot(fr, en))}</code><span>${t}</span></div>`).join('')}<div><code>Ctrl Espace</code><span>Montre les propositions. Entrée ou Tab pour prendre, Échap pour fermer.</span></div><div><code data-notr>${esc(mot('chip pin and or xor not in group let test', 'puce broche et ou oux non dans groupe variable essai'))}</code><span>Le langage existe en français et en anglais, et les deux se mélangent.</span></div></div>`;
+const vLangage = () => `<div class="lg">${LANGAGE.map(([fr, en, t]) => `<div><code data-notr>${esc(mot(fr, en))}</code><span>${t}</span></div>`).join('')}<div><code>Ctrl Espace</code><span>Montre les propositions. Entrée ou Tab pour prendre, Échap pour fermer.</span></div><div><code data-notr>${esc(mot('chip pin and or xor not in group let test state if else', 'puce broche et ou oux non dans groupe variable essai état si sinon'))}</code><span>Le langage existe en français et en anglais, et les deux se mélangent.</span></div></div>`;
 
 /* ---------- brochage et simulation ---------- */
 const hexa = (g, v) => '0x' + g.sig.reduce((s, i, k) => s + (v[i] ? g.poids[k] : 0), 0).toString(16).toUpperCase().padStart(Math.ceil(Math.log2(Math.max(...g.poids) * 2) / 4), '0');
@@ -160,11 +164,12 @@ function brochage() {
     return mets((v ? 'on ' : '') + (z ? 's hz' : ''), nm, z ? 'Z' : niv, 'button', `data-b="${i}" aria-pressed="${v}" title="${z ? `Sortie coupée, broche ${b}` : `Changer le niveau de la broche ${b}`}"`, N);
   };
   let h = ''; for (let i = 1; i <= m; i++) h += une(i, 'g', i) + une(p.n + 1 - i, 'r', i);
-  const g = R.groupes.filter(x => x.sig.every(i => !R.signaux[i].sortie)), sg = R.groupes.filter(x => x.sig.every(i => R.signaux[i].sortie)), lib = p.termes.map(t => t[0]).filter(b => !parB.has(b)), zif = p.zif;
+  const g = R.groupes.filter(x => x.sig.every(i => !R.signaux[i].sortie)), sg = R.groupes.filter(x => x.sig.every(i => R.signaux[i].sortie) && !noms.get(cle(x.nom))?.machine), lib = p.termes.map(t => t[0]).filter(b => !parB.has(b)), zif = p.zif;
   $('insp').innerHTML = `<h2>Brochage et simulation<span>vu de dessus</span></h2><div class="dip${p.n > 24 ? ' p28' : ''}">${h}<div class="boitier" data-notr><b>${R.puce.nom.match(/^\D*/)[0]}</b><small>${R.puce.nom.replace(/^\D*/, '')}</small></div></div>
   <div class="lgd"><span><i></i>signal actif</span><span>le chiffre est le niveau sur la broche</span></div>
   ${R.erreurs ? '' : `<div class="note">${!V.stable ? 'Ce montage oscille : une sortie se relit elle-même sans se stabiliser.' : R.horloge ? "Clique sur une entrée pour la changer, sur ↑ pour donner un front d'horloge." : 'Clique sur une entrée pour la changer, les sorties suivent.'}</div>`}
   ${g.length + sg.length && !R.erreurs ? `<div class="grp" data-notr>${g.map(x => `<label>${esc(x.nom)}<input data-g="${esc(cle(x.nom))}" value="${hexa(x, V.v)}" spellcheck="false"></label>`).join('')}${sg.map(x => `<label>${esc(x.nom)}<input value="${x.sig.some(i => V.z[i]) ? 'Z' : hexa(x, V.v)}" disabled></label>`).join('')}</div>` : ''}
+  ${R.machines.some(m => m.sig.length) && !R.erreurs ? `<div class="grp mach" data-notr>${R.machines.map(m => { const v = m.sig.reduce((s, i, k) => s + (V.v[i] ? m.poids[k] : 0), 0), z = m.sig.some(i => V.z[i]), e = m.etats.find(e => e.code === v); return `<label>${esc(m.nom)}<b class="${e && !z ? 'eta' : ''}">${z ? 'Z' : e ? esc(e.nom) : v}</b></label>`; }).join('')}</div>` : ''}
   ${lib.length ? `<div class="lgd">${lib.length > 1 ? `Broches libres : ${lib.join(', ')}. Laissées en haute impédance, rien ne sort dessus.` : `Broche libre : ${lib[0]}. Laissée en haute impédance, rien ne sort dessus.`}</div>` : ''}
   ${zif ? `<div class="lgd">Sur le ZIF : broche 1 en face du ${zif}, encoche vers le levier.</div>` : ''}${etatDe(R.puce) === 'rouge' ? '<div class="lgd">Le TOP853 ne connaît pas cette puce. Son .jed servira avec un autre programmateur.</div>' : ''}${p.partage ? '<div class="lgd">Les 64 termes sont partagés entre toutes les sorties.</div>' : ''}`;
 }
@@ -183,18 +188,23 @@ const fermeAc = () => { $('ac').hidden = true; };
 /** Propositions selon l'endroit : [mot à écrire, explication]. */
 function choix(av) {
   const debut = /^\s*$/.test(av), brut = (/^\s*(\p{L}+)/u.exec(av) || [])[1]?.toLowerCase(), tete = TETES.find(x => x.includes(brut))?.[0], tous = [...noms.values()], sort = s => termesDe(s.b) !== undefined;
-  const sig = s => [s.nom, s.genre === 'broche' ? s.sortie || sort(s) && !s.vu ? `sortie, broche ${s.b}` : `entrée, broche ${s.b}` : s.genre === 'groupe' ? `groupe de ${s.sig.length} broches` : 'variable'];
+  const sig = s => [s.nom, s.genre === 'broche' ? s.sortie || sort(s) && !s.vu ? `sortie, broche ${s.b}` : `entrée, broche ${s.b}` : s.genre === 'groupe' ? s.machine ? 'machine à états' : `groupe de ${s.sig.length} broches` : s.genre === 'etat' ? `état de ${s.machine.nom}` : 'variable'];
+  const cur = (/^[ \t]*machine[ \t]+([\p{L}_][\p{L}\p{N}_]*)[ \t]*=[^\n]*\n(?![\s\S]*\n[ \t]*machine[ \t])/imu.exec(texte().slice(0, $('src').selectionStart)) || [])[1], M = cur && noms.get(cle(cur))?.machine, etats = m => (m?.etats || []).map(e => [e.nom, `état de ${m.nom}`]);
+  if (M && /(->|=>)\s*$/.test(av) && /^\s*(->|=>|\p{L}+\s*(->|=>)|(si|if)\b)/iu.test(av)) return etats(M);
+  const compare = /([\p{L}_][\p{L}\p{N}_]*)\s*=\s*$/u.exec(av); if (compare && !/^\s*[\p{L}\p{N}_]*\s*=\s*$/u.test(av) && noms.get(cle(compare[1]))?.machine) return etats(noms.get(cle(compare[1])).machine);
   if (/[\p{L}\p{N}_]\.$/u.test(av)) return [[mot('valide', 'enable') + ' = ', 'sortie coupée quand c\'est faux'], ...(termesDe(R.signaux.find(s => s.sortie)?.b) && P().nom === '20RA10' ? [[mot('horloge', 'clock') + ' = ', 'horloge de cette sortie']] : []), ...(/^(16V8|20V8)$/.test(P().nom) ? [] : [[mot('raz', 'reset') + ' = ', 'remise à 0'], [mot('rau', 'preset') + ' = ', 'remise à 1']])];
   if (debut) return [...tous.filter(s => s.genre === 'broche' && sort(s) && !s.sortie && !s.vu).map(s => [s.nom + ' = ', `équation de la broche ${s.b}`]),
-    [mot('broche ', 'pin '), 'nommer une ou plusieurs broches'], [mot('groupe ', 'group '), "réunir des broches, comme un bus d'adresses"], [mot('variable ', 'let '), "nommer un bout d'équation"], ['table ', 'table de vérité'], [mot('essai ', 'test '), 'vérifier un résultat'], [mot('autres -> ', 'others -> '), "le reste d'une table"], ...(/^[ \t]*(puce|chip)\b/im.test(texte()) ? [] : [[mot('puce ', 'chip '), 'choisir la GAL']])];
+    [mot('broche ', 'pin '), 'nommer une ou plusieurs broches'], [mot('groupe ', 'group '), "réunir des broches, comme un bus d'adresses"], [mot('variable ', 'let '), "nommer un bout d'équation"], ['table ', 'table de vérité'], [mot('essai ', 'test '), 'vérifier un résultat'], ['machine ', 'machine à états'], ...(M ? [[mot('état ', 'state '), 'nommer un état de la machine'], [mot('si ', 'if '), 'passer à un autre état sous condition'], [mot('sinon -> ', 'else -> '), 'passer à un autre état dans les autres cas']] : []), [mot('autres -> ', 'others -> '), M ? 'où aller depuis une valeur sans état' : "le reste d'une table"], ...(/^[ \t]*(puce|chip)\b/im.test(texte()) ? [] : [[mot('puce ', 'chip '), 'choisir la GAL']])];
   if (tete === 'puce') return /^\s*\S+\s+$/.test(av) ? REFS.map(x => [x.nom, MOT[etatDe(x)]]) : [];
   if (tete === 'broche') { if (/=/.test(av)) return []; const l = []; for (let b = 1; b <= P().n; b++) if (!R.signaux.some(s => s.b === b) && b !== P().vcc && b !== P().gnd) l.push([String(b), b === P().clk ? 'libre, horloge ou entrée' : termesDe(b) ? 'libre, entrée ou sortie' : 'libre, entrée']); return l; }
   if ((tete === 'variable' || tete === 'groupe') && !/=/.test(av)) return [];
-  if (tete === 'groupe' || tete === 'table') return tous.filter(s => s.genre !== 'variable').map(sig);
-  if (tete === 'essai') { const ap = /->|=>/.test(av); return [...tous.filter(s => s.genre === 'groupe' || s.genre === 'broche' && s.sortie === ap).map(sig), ...(ap ? [] : [...(P().clk ? [[mot('horloge', 'clock'), "donner un front d'horloge"]] : []), ['-> ', 'puis le résultat attendu']])]; }
-  if (!/=/.test(av)) return [];
-  const fini = /[\p{L}\p{N}_)]\s+$/u.test(av) && !/(^|[^\p{L}\p{N}_])(et|ou|oux|non|and|or|xor|not)\s+$/iu.test(av), der = (/([\p{L}_][\p{L}\p{N}_]*)\s+$/u.exec(av) || [])[1], gr = der && noms.get(cle(der))?.genre === 'groupe';
-  if (fini) return gr ? [[mot('dans ', 'in '), 'tombe dans une plage, 0x8000..0x9FFF'], ['= ', 'vaut exactement']] : [[mot('et ', 'and '), 'les deux'], [mot('ou ', 'or '), "l'un ou l'autre"], [mot('oux ', 'xor '), "l'un des deux seulement"]];
+  if (tete === 'état') return [];
+  if (tete === 'machine') return /=/.test(av) ? tous.filter(s => s.genre === 'broche' && sort(s)).map(sig) : [];
+  if (tete === 'groupe' || tete === 'table') return tous.filter(s => s.genre === 'broche' || s.genre === 'groupe').map(sig);
+  if (tete === 'essai') { const ap = /->|=>/.test(av); return [...tous.filter(s => s.genre === 'groupe' || s.genre === 'etat' || s.genre === 'broche' && s.sortie === ap).map(sig), ...(ap ? [] : [...(P().clk ? [[mot('horloge', 'clock'), "donner un front d'horloge"]] : []), ['-> ', 'puis le résultat attendu']])]; }
+  if (!/=/.test(av) && tete !== 'si') return [];
+  const fini = /[\p{L}\p{N}_)]\s+$/u.test(av) && !/(^|[^\p{L}\p{N}_])(et|ou|oux|non|and|or|xor|not|si|if)\s+$/iu.test(av), der = (/([\p{L}_][\p{L}\p{N}_]*)\s+$/u.exec(av) || [])[1], gr = der && noms.get(cle(der))?.genre === 'groupe';
+  if (fini) return gr ? [[mot('dans ', 'in '), 'tombe dans une plage, 0x8000..0x9FFF'], ['= ', 'vaut exactement']] : [[mot('et ', 'and '), 'les deux'], [mot('ou ', 'or '), "l'un ou l'autre"], [mot('oux ', 'xor '), "l'un des deux seulement"], ...(tete === 'si' ? [['-> ', "puis l'état où aller"]] : [])];
   return [...tous.filter(s => !(s.genre === 'broche' && brut === cle(s.nom) && !/:=/.test(av))).map(sig), [mot('non ', 'not '), "l'inverse"]];
 }
 /** Largeur d'un caractère de l'éditeur. La propriété `font` toute faite est vide quand les ligatures sont coupées : on la recompose. */

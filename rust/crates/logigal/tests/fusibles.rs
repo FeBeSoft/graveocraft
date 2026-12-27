@@ -444,3 +444,76 @@ fn jed_d_un_autre_logiciel() {
     }
     println!("{bons} sur {n}");
 }
+
+/// Machine à états au hasard, comparée à un déroulé fait à la main : même état lu sur les broches après chaque front.
+#[test]
+fn une_machine_suit_ses_passages() {
+    let mut h = Hasard(1936);
+    let mut mem = Memoire::default();
+    for f in ["16V8", "20V8", "22V10", "20RA10"] {
+        let p = logigal::puces::famille(f);
+        let ra = p.horloge_propre();
+        let mut bons = 0;
+        for _ in 0..250 {
+            let bits = 2 + h.n(2);
+            let n = 2 + h.n((1 << bits) - 1);
+            // une condition : jusqu'à deux entrées, réunies par « et » ou par « ou »
+            type Cond = (Vec<(usize, bool)>, bool);
+            let cond = |h: &mut Hasard| -> Cond { ((0..1 + h.n(2)).map(|_| (h.n(3), h.n(2) == 0)).collect(), h.n(2) == 0) };
+            let vrai = |c: &Cond, e: &[bool]| if c.1 { c.0.iter().all(|(i, v)| e[*i] == *v) } else { c.0.iter().any(|(i, v)| e[*i] == *v) };
+            let ecrit = |c: &Cond| c.0.iter().map(|(i, v)| format!("{}E{}", if *v { "" } else { "non " }, i + 3)).collect::<Vec<_>>().join(if c.1 { " et " } else { " ou " });
+            let mut codes: Vec<usize> = (0..1 << bits).collect();
+            (0..codes.len()).for_each(|i| { let j = h.n(codes.len()); codes.swap(i, j) });
+            codes.truncate(n);
+            let passe = |h: &mut Hasard, max: usize, fin: bool| -> Vec<(Option<Cond>, usize)> {
+                let mut l: Vec<_> = (0..h.n(max + 1)).map(|_| (Some(cond(h)), h.n(n))).collect();
+                if fin && h.n(3) == 0 {
+                    l.push((None, h.n(n)));
+                }
+                l
+            };
+            let communs = passe(&mut h, 1, false);
+            let propres: Vec<_> = (0..n).map(|_| passe(&mut h, 2, true)).collect();
+            let autres = h.n(n);
+            let hautes: Vec<u8> = p.termes.iter().map(|t| t.0).filter(|b| !p.bouts.contains(b)).take(bits).collect();
+            let mut t = format!("puce {f}\nbroche 3..5 = E3..E5\n{}", if ra { "broche 2 = H\nbroche 13 = /OE\n" } else { "" });
+            hautes.iter().enumerate().for_each(|(i, b)| t += &format!("broche {b} = {}Q{}\n", ["", "/"][h.n(2)], bits - 1 - i));
+            let ligne = |(c, but): &(Option<Cond>, usize)| c.as_ref().map_or(format!("  sinon -> ETAT{but}\n"), |c| format!("  si {} -> ETAT{but}\n", ecrit(c)));
+            t += &format!("machine M = Q{}..Q0\n", bits - 1);
+            communs.iter().for_each(|x| t += &ligne(x));
+            for (k, l) in propres.iter().enumerate() {
+                t += &format!("état ETAT{k} = {}\n", codes[k]);
+                l.iter().for_each(|x| t += &ligne(x));
+            }
+            t += &format!("autres -> ETAT{autres}\n{}", if ra { "M.horloge = H\n" } else { "" });
+            let a = analyse(&t, &mut mem);
+            if a.erreurs > 0 {
+                // seulement par manque de place dans la puce
+                assert!(a.diag.iter().filter(|d| d.msg.contains("après réduction")).count() == a.erreurs, "{:#?}\n{t}", a.diag);
+                continue;
+            }
+            compare(&a, &mut h, &t);
+            let mut puce = Puce::neuve(lit_jed(&logigal::jed::jed(&a).unwrap()));
+            let mut ext = vec![false; 30];
+            ext[1] = ra;
+            let front = |puce: &mut Puce, ext: &mut Vec<bool>| if ra { for v in [false, true] { ext[2] = v; puce.pose(ext) } } else { puce.front(ext) };
+            let lu = |puce: &mut Puce, ext: &[bool]| { let v = puce.broches(ext).0; hautes.iter().fold(0, |k, b| k * 2 + (v[*b as usize] != a.signaux.iter().find(|s| s.b == *b).unwrap().bas) as usize) };
+            puce.pose(&ext);
+            for tour in 0..60 {
+                let avant = lu(&mut puce, &ext);
+                let e: Vec<bool> = (0..3).map(|_| h.n(2) == 0).collect();
+                (0..3).for_each(|i| ext[3 + i] = e[i]);
+                puce.pose(&ext);
+                let ou = codes.iter().position(|c| *c == avant);
+                let vide = vec![];
+                let suite = communs.iter().chain(ou.map_or(&vide, |k| &propres[k])).find(|(c, _)| c.as_ref().is_none_or(|c| vrai(c, &e))).map(|x| x.1);
+                let attendu = codes[suite.or(ou).unwrap_or(autres)];
+                front(&mut puce, &mut ext);
+                assert_eq!(lu(&mut puce, &ext), attendu, "tour {tour}, parti de {avant}, entrées {e:?}\n{t}");
+            }
+            bons += 1;
+        }
+        println!("{f} : {bons} machines");
+        assert!(bons > 100, "{f} : {bons}");
+    }
+}

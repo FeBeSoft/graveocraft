@@ -15,7 +15,7 @@ fn exemples() {
         for (i, (nom, t)) in l.iter().enumerate() {
             let mut a = Atelier::default();
             let (n, r) = { let b = a.analyse(t); (b.analyse.diag.clone(), b.essais.iter().map(|e| (e.l, e.bon, e.faux.clone())).collect::<Vec<_>>()) };
-            if i == 4 {
+            if i == 5 {
                 assert_eq!(n.iter().filter(|d| d.grave == Gravite::Erreur).count(), 5, "{langue} {nom} {n:#?}");
                 assert!(a.jed().is_err());
             } else {
@@ -90,7 +90,7 @@ fn texte_coupe_n_importe_ou() {
             a.analyse(&format!("{}{}", &t[..i], &t[(i + 2).min(t.len())..]));
         }
     }
-    for t in ["= = =", "table", "table ->", "essai", "groupe", "groupe a = ", "variable x =", ".", "/", "A.", "A..", "broche", "broche 0 = A", "broche 1..99999999999999999999 = A", "puce", "puce 22", "puce 22 V10", "-> 1", "autres -> 1", "A..B.raz = C", "0x", "table A -> S\n-> 1"] {
+    for t in ["= = =", "table", "table ->", "essai", "groupe", "groupe a = ", "variable x =", ".", "/", "A.", "A..", "broche", "broche 0 = A", "broche 1..99999999999999999999 = A", "puce", "puce 22", "puce 22 V10", "-> 1", "autres -> 1", "A..B.raz = C", "0x", "table A -> S\n-> 1", "machine", "machine M", "machine M = S", "machine M = S\nétat", "machine M = S\nétat U\n  si\n  si A\n  ->\n  sinon -> \nautres -> U", "état U", "si A -> U", "autres -> U", "machine M = A\nétat U = 9\n-> U"] {
         diags(t);
         diags(&format!("puce 16V8\nbroche 2 = A\nbroche 12 = S\n{t}"));
     }
@@ -159,4 +159,50 @@ fn changement_de_nom() {
             }
         }
     }
+}
+
+#[test]
+fn machines() {
+    let tete = "puce 16V8\nbroche 2, 3 = A, B\nbroche 19, 18 = /Q1, /Q0\nbroche 12 = S\n";
+    let m = |t: &str, l: usize, x: &str| dit(&format!("{tete}{t}"), l, x);
+    let ok = "machine M = Q1, Q0\nétat U\n si A -> V\nétat V\n -> U\n";
+    m(ok, 4, "2 valeurs de « M » n'ont pas d'état : elles ramènent à « U »");
+    m("machine M = Q1, Q0\nétat U\n si A -> W\nétat VERT\n -> U", 6, "n'est pas un état de « M »");
+    m("machine M = Q1, Q0\nétat ROUGE\n si A -> ROUJE", 6, "Voulais-tu écrire « ROUGE »");
+    m("machine M = Q1, Q0\nétat U = 4\n -> U", 5, "jusqu'à 3");
+    m("machine M = Q1, Q0\nétat U = 1\nétat V = 1", 6, "déjà celle de l'état « U »");
+    m("machine M = Q1, Q0\nétat U\n -> V\n si A -> U\nétat V\n -> U", 7, "Ce passage ne sert jamais");
+    m("machine M = Q1, Q0\n -> U\nétat U", 5, "doit avoir une condition");
+    m("machine M = Q1, Q0\nétat U\n si A -> V\nétat V", 7, "On ne sort jamais de l'état « V »");
+    m("machine M = Q1, Q0\nétat U\n si A -> V\nétat V\n -> U\nétat W\n -> U", 9, "Aucun passage ne mène à l'état « W »");
+    m("machine M = Q1, Q0", 4, "n'a aucun état");
+    m("machine M = A, Q0\nétat U\n si B -> V\nétat V\n -> U", 4, "toujours une entrée");
+    m("machine M = Q1, Q0\nétat U\n si A V", 6, "Il manque « -> »");
+    m("machine M = Q1, Q0\nétat U\n si -> U", 6, "Ici il faut un signal");
+    m("si A -> U", 4, "doit suivre une ligne « machine »");
+    m(&format!("{ok}Q0 := A"), 9, "a déjà une équation ligne 5");
+    m(&format!("{ok}S = M = X"), 9, "n'est pas un état");
+    m(&format!("{ok}S = A = X"), 9, "Ici il faut une valeur");
+    m(&format!("{ok}S = U\nessai -> M=X"), 10, "n'est pas un état");
+    // sans barre, une 16V8 démarre avec toutes ses mémoires à 1
+    dit("puce 16V8\nbroche 2 = A\nbroche 19 = Q\nmachine M = Q\nétat U\n si A -> V\nétat V\n -> U", 6, "démarre dans l'état « V »");
+    // une seule faute pour une tête ratée, et des états qui restent connus
+    let d = diags(&format!("{tete}machine M = Q1, ZUT\nétat U\n si A -> V\nétat V\n -> U\nS = U"));
+    assert_eq!(d.len(), 1, "{d:#?}");
+    // un passage en cours de frappe ne fait pas oublier les états qui suivent
+    for x in ["s", "si", "si A", "si A ->", "->", "sinon", "autres", "autres ->", "état"] {
+        let d = diags(&format!("{tete}machine M = Q1, Q0\nétat U\n si A -> V\n{x}\nétat V\n -> U\nautres -> U\nS = V"));
+        assert_eq!(d.iter().filter(|d| d.grave == Gravite::Erreur).count(), 1, "{x} {d:#?}");
+    }
+    // les mots de la machine restent des noms possibles
+    let d = diags("puce 16V8\nbroche 2..4 = SI, STATE, IF\nbroche 5, 6 = MACHINE, ELSE\nbroche 19, 18 = ETAT, SINON\nETAT = SI et STATE ou IF\nSINON = MACHINE et ELSE");
+    assert!(d.is_empty(), "{d:#?}");
+    // états écrits avant ou après la machine, noms sans accent, remise à zéro par la puce
+    let mut a = Atelier::default();
+    let t = "puce 22V10\nbroche 2, 3 = A, RESET\nbroche 23, 22 = Q1, Q0\nbroche 14 = S\nS = V\nmachine M = Q1, Q0\netat U = 0\n si A\n   et non RESET -> V\netat V = 2\n sinon -> U\nautres -> U\nM.raz = RESET\nessai A horloge -> V S\nessai RESET -> M=U\nessai V -> M=2\nessai horloge -> U";
+    let b = a.analyse(t);
+    assert!(b.analyse.diag.is_empty() && b.essais.iter().all(|e| e.bon), "{:#?} {:?}", b.analyse.diag, b.essais.iter().map(|e| (e.l, &e.faux)).collect::<Vec<_>>());
+    let u = a.renomme(t, "U", "REPOS").unwrap();
+    let u = a.renomme(&u, "A", "SI").unwrap();
+    assert!(u.contains("autres -> REPOS") && u.contains("sinon -> REPOS") && u.contains(" si SI\n") && u.contains("-> M=REPOS"), "{u}");
 }

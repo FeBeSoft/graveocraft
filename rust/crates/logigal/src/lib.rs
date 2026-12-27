@@ -59,17 +59,19 @@ impl Atelier {
 }
 
 /// Montages prêts à essayer : (titre, texte).
-pub const EXEMPLES_FR: [(&str, &str); 5] = [
+pub const EXEMPLES_FR: [(&str, &str); 6] = [
     ("Décodeur d'adresses", include_str!("../exemples/fr/1-decodeur.lgl")),
     ("Afficheur 7 segments", include_str!("../exemples/fr/2-afficheur.lgl")),
     ("Compteur 4 bits", include_str!("../exemples/fr/3-compteur.lgl")),
-    ("Registre 8 bits trois états", include_str!("../exemples/fr/4-registre.lgl")),
-    ("Avec des erreurs", include_str!("../exemples/fr/5-fautes.lgl")),
+    ("Feu tricolore, machine à états", include_str!("../exemples/fr/4-machine.lgl")),
+    ("Registre 8 bits trois états", include_str!("../exemples/fr/5-registre.lgl")),
+    ("Avec des erreurs", include_str!("../exemples/fr/6-fautes.lgl")),
 ];
-pub const EXEMPLES_EN: [(&str, &str); 5] = [
+pub const EXEMPLES_EN: [(&str, &str); 6] = [
     ("Address decoder", include_str!("../exemples/en/1-decodeur.lgl")),
     ("7-segment display", include_str!("../exemples/en/2-afficheur.lgl")),
     ("4-bit counter", include_str!("../exemples/en/3-compteur.lgl")),
-    ("8-bit three-state register", include_str!("../exemples/en/4-registre.lgl")),
-    ("With mistakes", include_str!("../exemples/en/5-fautes.lgl")),
+    ("Traffic light, state machine", include_str!("../exemples/en/4-machine.lgl")),
+    ("8-bit three-state register", include_str!("../exemples/en/5-registre.lgl")),
+    ("With mistakes", include_str!("../exemples/en/6-fautes.lgl")),
 ];

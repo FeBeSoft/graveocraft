@@ -85,3 +85,11 @@ famille connue
 #atMenu, .selat
 puce {0}\n\n# Équations retrouvées dans les fusibles. Les noms d'origine n'y sont pas :\n# E entrée, S sortie, Q mémoire, puis le numéro de broche\n# Source : {1}
 chip {0}\n\n# Equations recovered from the fuses. The original names are not there:\n# I input, Y output, Q register, then the pin number\n# Source: {1}
+machine FEU = Q1, Q0\n  si RAZ -> ARRET\nétat ARRET\n  si FINI -> PASSE\nétat PASSE\n  si FINI -> ARRET\nautres -> ARRET
+état PASSE = 2\n  si A -> RALENTI\n  sinon -> ARRET
+VERT = PASSE\nessai FINI horloge -> PASSE
+GREEN = GO\ntest DONE clock -> GO
+chip pin and or xor not in group let test state if else
+puce broche et ou oux non dans groupe variable essai état si sinon
+Feu tricolore, machine à états
+Traffic light, state machine

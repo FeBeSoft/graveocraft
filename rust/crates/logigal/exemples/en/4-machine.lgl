@@ -1,0 +1,35 @@
+# Traffic light with a pedestrian button
+# Each state has a name, "if ... ->" tells where to go at the clock edge
+chip ATF16V8B
+
+pin 1  = CLK                  # clock, set by the chip
+pin 2  = BUTTON
+pin 3  = DONE                 # the timer has run out
+pin 4  = CLR
+pin 11 = /OE                  # output enable, set by the chip
+pin 19, 18 = /Q1, /Q0         # the bar makes the machine start from 0
+pin 15..13 = RED, AMBER, GREEN
+
+machine LIGHT = Q1, Q0
+  if CLR -> HALT              # before the first state: holds for all of them
+
+state HALT
+  if DONE -> GO
+state GO
+  if BUTTON and DONE -> SLOW
+state SLOW
+  if DONE -> HALT
+
+others -> HALT                # value 3 has no name
+
+RED   = HALT
+GREEN = GO
+AMBER = LIGHT = SLOW          # another way to write it
+
+test -> HALT RED=1
+test clock -> HALT
+test DONE clock -> GO RED=0 GREEN=1
+test BUTTON clock -> GO
+test BUTTON DONE clock -> SLOW AMBER=1
+test DONE clock -> HALT
+test LIGHT=3 clock -> HALT

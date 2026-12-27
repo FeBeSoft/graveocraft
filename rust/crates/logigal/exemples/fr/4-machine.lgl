@@ -1,0 +1,35 @@
+# Feu tricolore avec bouton pour les piétons
+# Chaque état a un nom, « si ... -> » dit où aller au front d'horloge
+puce ATF16V8B
+
+broche 1  = H                 # horloge, imposée par la puce
+broche 2  = BOUTON
+broche 3  = FINI              # la minuterie est arrivée au bout
+broche 4  = RAZ
+broche 11 = /OE               # validation, imposée par la puce
+broche 19, 18 = /Q1, /Q0      # la barre fait partir la machine de 0
+broche 15..13 = ROUGE, ORANGE, VERT
+
+machine FEU = Q1, Q0
+  si RAZ -> ARRET             # avant le premier état : vaut pour tous
+
+état ARRET
+  si FINI -> PASSE
+état PASSE
+  si BOUTON et FINI -> RALENTI
+état RALENTI
+  si FINI -> ARRET
+
+autres -> ARRET               # la valeur 3 n'a pas de nom
+
+ROUGE  = ARRET
+VERT   = PASSE
+ORANGE = FEU = RALENTI        # autre façon de l'écrire
+
+essai -> ARRET ROUGE=1
+essai horloge -> ARRET
+essai FINI horloge -> PASSE ROUGE=0 VERT=1
+essai BOUTON horloge -> PASSE
+essai BOUTON FINI horloge -> RALENTI ORANGE=1
+essai FINI horloge -> ARRET
+essai FEU=3 horloge -> ARRET

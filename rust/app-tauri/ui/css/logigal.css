@@ -47,7 +47,7 @@
 #gal .pile pre { pointer-events:none; color:var(--ink2); min-height:100%; }
 #gal .pile textarea { position:absolute; inset:0; width:100%; height:100%; border:0; outline:0; resize:none; background:none; color:transparent; caret-color:var(--acc); overflow:hidden; }
 #gal .pile textarea::selection { background:color-mix(in srgb, var(--blue) 32%, transparent); color:transparent; }
-#gal .k { color:var(--violet); } #gal .o { color:var(--acc); } #gal .nb { color:var(--blue); } #gal .cm { color:var(--muted); font-style:italic; } #gal .so { color:var(--ok); }
+#gal .k { color:var(--violet); } #gal .o { color:var(--acc); } #gal .nb { color:var(--blue); } #gal .cm { color:var(--muted); font-style:italic; } #gal .so { color:var(--ok); } #gal .eta { color:var(--blue); }
 #gal u.err, #gal u.avis { text-decoration:underline wavy var(--err) 1px; text-underline-offset:4px; text-decoration-skip-ink:none; background:var(--errbg); border-radius:2px; } #gal u.avis { text-decoration-color:var(--warn); background:none; }
 
 /* autres onglets */
@@ -79,6 +79,7 @@
 #gal button.br:hover .lv { border-color:var(--acc); } #gal .br.s .nm { color:var(--ok); } #gal .br.al .nm { color:var(--err); } #gal .br.ma .nm { color:var(--blue); }
 #gal .lgd { display:flex; flex-wrap:wrap; gap:6px 14px; color:var(--muted); font-size:12px; } #gal .lgd > span { display:flex; align-items:center; gap:6px; } #gal .lgd i { width:11px; height:11px; border-radius:3px; background:var(--acc); }
 #gal .note { padding:8px 10px; border-radius:8px; border:1px solid var(--line2); background:var(--warnbg); font-size:12.5px; color:var(--ink2); }
+#gal .mach b { margin-left:auto; min-width:96px; height:28px; padding:0 9px; border-radius:7px; background:var(--field); display:grid; place-items:center; font:600 12px var(--mono); }
 #gal .grp { display:flex; flex-direction:column; gap:6px; } #gal .grp label { display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12px; color:var(--ink2); } #gal .grp input { margin-left:auto; width:96px; height:28px; border-radius:7px; border:1px solid var(--line2); background:var(--field); color:var(--ink); font:12px var(--mono); padding:0 8px; }
 
 #gal .status { overflow:hidden; } #gal #lg-jl { overflow:hidden; text-overflow:ellipsis; }
@@ -88,7 +89,7 @@
 #gal .ren button.prim { width:auto; flex:none; height:30px; padding:0 12px; text-align:center; } #gal .ren button.prim:hover { background:var(--acc); } #gal .ren small { display:block; margin-top:7px; min-height:17px; color:var(--muted); font-size:12px; }
 #gal input.mal { border-color:var(--err) !important; } #gal .ren small.mal, #gal .noms small { color:var(--err); }
 #gal .ren-la { background:var(--accbg); outline:1px solid var(--acc); border-radius:2px; }
-#gal .noms td, #gal .noms th { text-align:left; } #gal .noms td { padding:4px 9px; font:12.5px Inter, system-ui, sans-serif; color:var(--ink2); } #gal .noms td:first-child { width:220px; } #gal .noms input { width:100%; } #gal .noms input.so { color:var(--ok); } #gal .noms small { display:block; white-space:normal; padding-top:3px; } #gal .noms .mono { font-family:var(--mono); white-space:normal; }
+#gal .noms td, #gal .noms th { text-align:left; } #gal .noms td { padding:4px 9px; font:12.5px Inter, system-ui, sans-serif; color:var(--ink2); } #gal .noms td:first-child { width:220px; } #gal .noms input { width:100%; } #gal .noms input.so { color:var(--ok); } #gal .noms input.eta { color:var(--blue); } #gal .noms small { display:block; white-space:normal; padding-top:3px; } #gal .noms .mono { font-family:var(--mono); white-space:normal; }
 #gal .ac { position:fixed; z-index:8; width:340px; max-height:236px; overflow:auto; padding:4px; border-radius:8px; border:1px solid var(--line2); background:var(--panel2); box-shadow:var(--shadow); }
 #gal .ac div { display:flex; gap:10px; align-items:baseline; padding:4px 8px; border-radius:5px; cursor:pointer; font:12.5px/19px var(--mono); white-space:nowrap; } #gal .ac div[aria-selected=true] { background:var(--accbg); } #gal .ac div:hover { background:var(--hover); }
 #gal .ac b { font-weight:600; flex:none; } #gal .ac u { text-decoration:none; color:var(--acc); } #gal .ac span { margin-left:auto; overflow:hidden; text-overflow:ellipsis; color:var(--muted); font:12px Inter, system-ui, sans-serif; }

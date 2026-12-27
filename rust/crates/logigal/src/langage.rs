@@ -6,6 +6,8 @@ use std::collections::{BTreeSet, HashMap};
 
 /// Entrées d'une table de vérité, au plus.
 const TABLE_MAX: usize = 12;
+/// Broches d'une machine à états, au plus.
+const MACHINE_MAX: usize = 6;
 
 /// Équation dont les noms sont déjà remplacés par le numéro du signal.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,6 +60,30 @@ pub struct Groupe {
     pub nom: String,
     pub sig: Vec<usize>,
     pub poids: Vec<u64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct EtatNomme {
+    pub nom: String,
+    pub code: u64,
+    #[serde(skip)]
+    j: Place,
+}
+/// Machine à états : un groupe de sorties à mémoire dont chaque valeur utile porte un nom.
+#[derive(Clone, Debug, Serialize)]
+pub struct Machine {
+    pub nom: String,
+    pub sig: Vec<usize>,
+    pub poids: Vec<u64>,
+    pub etats: Vec<EtatNomme>,
+    /// états où mène au moins un passage
+    #[serde(skip)]
+    atteints: BTreeSet<u64>,
+}
+impl Machine {
+    fn vaut(&self, code: u64) -> E {
+        if self.sig.is_empty() { E::K(false) } else { E::Dans { sig: self.sig.clone(), poids: self.poids.clone(), lo: code, hi: code } }
+    }
 }
 
 /// Commande d'une sortie : un seul produit, qui agit quand il est vrai.
@@ -129,6 +155,7 @@ pub struct Analyse {
     pub signaux: Vec<Signal>,
     pub groupes: Vec<Groupe>,
     pub variables: Vec<String>,
+    pub machines: Vec<Machine>,
     /// de la broche la plus haute à la plus basse
     pub sorties: Vec<Sortie>,
     pub diag: Vec<Diag>,
@@ -197,8 +224,8 @@ fn operateur(m: &str) -> Option<&'static str> {
 }
 /// Mots français : jamais utilisables comme noms.
 const RESERVES: [&str; 8] = ["puce", "broche", "variable", "groupe", "table", "essai", "horloge", "autres"];
-/// Débuts de ligne, avec leur équivalent anglais (ces derniers restent libres comme noms).
-const DEBUTS: [(&str, &str); 6] = [("puce", "chip"), ("broche", "pin"), ("variable", "let"), ("groupe", "group"), ("table", "table"), ("essai", "test")];
+/// Débuts de ligne, avec leur équivalent anglais. Ceux qui ne sont pas dans RESERVES restent libres comme noms.
+const DEBUTS: [(&str, &str); 10] = [("puce", "chip"), ("broche", "pin"), ("variable", "let"), ("groupe", "group"), ("table", "table"), ("essai", "test"), ("machine", "machine"), ("état", "state"), ("si", "if"), ("sinon", "else")];
 const COMMANDES: [(&str, &str); 4] = [("valide", "enable"), ("horloge", "clock"), ("raz", "reset"), ("rau", "preset")];
 
 fn cle(s: &str) -> String {
@@ -370,6 +397,8 @@ enum X {
     Non(Box<X>),
     Bin(&'static str, Box<X>, Box<X>),
     Dans { g: Jeton, lo: (u64, Jeton), hi: (u64, Jeton), egal: bool },
+    /// machine = ÉTAT
+    Etat { g: Jeton, e: Jeton },
 }
 fn expr(q: &mut Lecteur, prof: usize) -> Res<X> {
     fn niveau(q: &mut Lecteur, ops: &[&'static str], prof: usize) -> Res<X> {
@@ -404,6 +433,10 @@ fn atome(q: &mut Lecteur, prof: usize) -> Res<X> {
     }
     let g = q.nom("un signal, « non » ou une parenthèse")?;
     if q.egal() {
+        if let Some(e) = q.cur().filter(|x| x.t == T::Nom).cloned() {
+            q.i += 1;
+            return Ok(X::Etat { g, e });
+        }
         let v = q.nb("une valeur")?;
         return Ok(X::Dans { g, lo: v.clone(), hi: v, egal: true });
     }
@@ -462,6 +495,7 @@ struct Contexte {
     signaux: Vec<Signal>,
     groupes: Vec<Groupe>,
     variables: Vec<(String, E)>,
+    machines: Vec<Machine>,
     sorties: Vec<Sortie>,
     diag: Vec<Diag>,
 }
@@ -557,6 +591,12 @@ impl Contexte {
                     return faute(j.p, format!("« {n} » est un groupe : compare-le à une valeur."), format!("Par exemple {n} = 3 ou {n} dans 0x8000..0x9FFF."));
                 }
             },
+            X::Etat { g, e } => {
+                let r = self.trouve(&g.s, g.p)?;
+                let m = self.machine_de(r).ok_or(()).or_else(|_| faute(e.p, format!("Ici il faut une valeur, pas « {} ».", e.s), ""))?;
+                let k = self.etat_de(m, &e.s, e.p)?;
+                self.machines[m].vaut(self.machines[m].etats[k].code)
+            }
             X::Dans { g, lo, hi, egal } => {
                 let i = match self.trouve(&g.s, g.p)? {
                     Ref::Groupe(i) => i,
@@ -589,6 +629,20 @@ impl Contexte {
                 E::Dans { sig, poids, lo: a, hi: if *egal { a + bas - 1 } else { b } }
             }
         })
+    }
+    /// Machine que désigne ce nom de groupe.
+    fn machine_de(&self, r: Ref) -> Option<usize> {
+        let Ref::Groupe(i) = r else { return None };
+        self.machines.iter().position(|m| m.nom == self.groupes[i].nom)
+    }
+    /// Rang d'un état dans sa machine.
+    fn etat_de(&self, m: usize, nom: &str, p: Place) -> Res<usize> {
+        let m = &self.machines[m];
+        if let Some(k) = m.etats.iter().position(|e| cle(&e.nom) == cle(nom)) {
+            return Ok(k);
+        }
+        let aide = proche(nom, m.etats.iter().map(|e| e.nom.as_str())).map_or("Ajoute une ligne « état ».".into(), |x| format!("Voulais-tu écrire « {x} » ?"));
+        faute(p, format!("« {nom} » n'est pas un état de « {} ».", m.nom), aide)
     }
     fn equation(&mut self, q: &mut Lecteur) -> Res<E> {
         let x = expr(q, 0)?;
@@ -755,6 +809,181 @@ impl Contexte {
         Ok(())
     }
 
+    /// machine FEU = Q1, Q0 et ses lignes « état » : déclarées avant tout le reste, pour servir partout dans le texte.
+    fn declare_machine(&mut self, q: &mut Lecteur, suite: &mut [Ligne]) -> Option<usize> {
+        q.i = 1;
+        let tete = (|| {
+            let n = q.nom("un nom")?;
+            self.libre(&n.s, n.p)?;
+            q.exige("=")?;
+            let ns = liste_noms(q, "une sortie")?;
+            q.vide()?;
+            let sig = ns.iter().map(|x| self.broche(&x.nom, x.p)).collect::<Res<Vec<_>>>()?;
+            if sig.iter().collect::<BTreeSet<_>>().len() < sig.len() {
+                return faute(n.p, format!("La même broche revient deux fois dans « {} ».", n.s), "");
+            }
+            if sig.len() > MACHINE_MAX {
+                return faute(ns[MACHINE_MAX].p, format!("Une machine tient sur {MACHINE_MAX} broches au plus."), "");
+            }
+            Ok((n, sig))
+        })();
+        let bonne = self.garde(tete);
+        let ok = bonne.is_some();
+        // tête fautive : les états sont déclarés quand même, pour ne pas ajouter une erreur à chaque emploi
+        let mut m = match bonne {
+            Some((n, sig)) => {
+                // Q3, Q2 compteraient de 4 en 4 : on numérote alors selon l'ordre
+                let mut poids = self.poids(&sig);
+                if poids.iter().sum::<u64>() != (1 << sig.len()) - 1 {
+                    poids = (0..sig.len()).rev().map(|i| 1 << i).collect();
+                }
+                self.noms.insert(cle(&n.s), Ref::Groupe(self.groupes.len()));
+                self.groupes.push(Groupe { nom: n.s.clone(), sig: sig.clone(), poids: poids.clone() });
+                Machine { nom: n.s, sig, poids, etats: vec![], atteints: BTreeSet::new() }
+            }
+            None => Machine { nom: String::new(), sig: vec![], poids: vec![], etats: vec![], atteints: BTreeSet::new() },
+        };
+        let mut suivant = 0;
+        for lg in suite.iter_mut().filter(|l| debut(&l.q.j) == "état") {
+            let q = &mut lg.q;
+            q.i = 1;
+            let r = (|| {
+                let n = q.nom("le nom de l'état")?;
+                let v = if q.egal() { Some(q.nb("la valeur de l'état")?) } else { None };
+                q.vide()?;
+                self.libre(&n.s, n.p)?;
+                Ok((n, v))
+            })();
+            let Some((n, v)) = self.garde(r) else { continue };
+            let (code, j) = v.map_or((suivant, n.p), |(v, j)| (v, j.p));
+            let max = (1u64 << m.sig.len()) - 1;
+            if ok && code > max {
+                self.erreur(j, format!("L'état « {} » vaudrait {code}, mais {} ne vont que jusqu'à {max}.", n.s, pl(m.sig.len(), "broche")), "Ajoute une broche à la machine, ou change la valeur.");
+            } else if let Some(e) = m.etats.iter().find(|e| e.code == code) {
+                self.erreur(j, format!("La valeur {code} est déjà celle de l'état « {} ».", e.nom), "");
+            }
+            suivant = code.saturating_add(1);
+            self.noms.insert(cle(&n.s), Ref::Variable(self.variables.len()));
+            self.variables.push((n.s.clone(), m.vaut(code)));
+            m.etats.push(EtatNomme { nom: n.s, code, j: n.p });
+        }
+        if ok && m.etats.is_empty() {
+            self.erreur(q.j[0].p, format!("La machine « {} » n'a aucun état.", m.nom), "Ajoute dessous des lignes « état ».");
+        }
+        self.machines.push(m);
+        ok.then(|| self.machines.len() - 1)
+    }
+
+    /// Les passages d'une machine, traduits en une équation à mémoire par broche.
+    fn passages(&mut self, m: usize, tete: Place, suite: Vec<Ligne>) {
+        type Passages = Vec<(Option<E>, usize)>;
+        let n = self.machines[m].etats.len();
+        // les passages d'avant le premier état valent pour tous
+        let (mut communs, mut propres): (Passages, Vec<Passages>) = (vec![], vec![vec![]; n]);
+        let (mut courant, mut autres, mut rate): (Option<Option<usize>>, Option<usize>, bool) = (None, None, false);
+        for lg in suite {
+            let mut q = lg.q;
+            let p = q.j[0].p;
+            let genre = debut(&q.j);
+            if genre == "état" {
+                courant = Some(self.machines[m].etats.iter().position(|e| e.j.l == p.l));
+                continue;
+            }
+            if q.j.len() == 1 && genre.is_empty() && !est_autres(&q.j) {
+                let r = faute(p, format!("Après « {} », il faut « = » ou « := ».", q.j[0].s), "");
+                self.garde::<()>(r);
+                rate = true;
+                continue;
+            }
+            let r = (|| {
+                q.i = !matches!(q.j[0].t, T::Signe(_)) as usize;
+                let cond = if genre == "si" { let x = expr(&mut q, 0)?; Some(self.resout(&x)?) } else { None };
+                if !q.fleche() {
+                    q.exige("->")?;
+                }
+                let e = q.nom("le nom d'un état")?;
+                let but = self.etat_de(m, &e.s, e.p)?;
+                q.vide()?;
+                Ok((cond, but))
+            })();
+            let Some((cond, but)) = self.garde(r) else {
+                rate = true;
+                continue;
+            };
+            let code = self.machines[m].etats[but].code;
+            self.machines[m].atteints.insert(code);
+            if q.j[0].t == T::Nom && genre.is_empty() {
+                if autres.replace(but).is_some() {
+                    self.erreur(p, "La ligne « autres » est déjà donnée plus haut.", "");
+                }
+                continue;
+            }
+            let l = match courant {
+                None if cond.is_none() => {
+                    self.erreur(p, "Avant le premier état, un passage doit avoir une condition.", "Il vaut pour tous les états, par exemple « si RAZ -> REPOS ».");
+                    continue;
+                }
+                None => &mut communs,
+                Some(None) => continue,
+                Some(Some(k)) => &mut propres[k],
+            };
+            if l.last().is_some_and(|x| x.0.is_none()) {
+                self.erreur(p, "Ce passage ne sert jamais : celui du dessus a toujours lieu.", "Mets le passage sans condition en dernier.");
+                continue;
+            }
+            l.push((cond, but));
+        }
+        let mac = self.machines[m].clone();
+        let trous = (1usize << mac.sig.len()).saturating_sub(n);
+        if trous > 0 && autres.is_none() && n > 0 {
+            let (nom, but) = (&mac.nom, &mac.etats[0].nom);
+            let aide = "Une ligne « autres -> ... » en choisit un autre.";
+            if trous == 1 { self.dit(Gravite::Avis, tete, format!("1 valeur de « {nom} » n'a pas d'état : elle ramène à « {but} »."), aide) } else { self.dit(Gravite::Avis, tete, format!("{trous} valeurs de « {nom} » n'ont pas d'état : elles ramènent à « {but} »."), aide) }
+        }
+        if communs.is_empty() && !rate {
+            for (e, l) in mac.etats.iter().zip(&propres).filter(|(_, l)| l.is_empty()) {
+                let _ = l;
+                self.dit(Gravite::Avis, e.j, format!("On ne sort jamais de l'état « {} ».", e.nom), "");
+            }
+        }
+        for (s, w) in mac.sig.iter().zip(&mac.poids) {
+            let i = self.cible(&self.signaux[*s].nom.clone(), tete);
+            let Some(i) = self.garde(i) else { continue };
+            let bit = |k: usize| mac.etats[k].code & w != 0;
+            let chaine = |l: &Passages, fin: E| l.iter().rev().fold(fin, |suite, (c, but)| match c { None => E::K(bit(*but)), Some(c) if bit(*but) => ou(c.clone(), suite), Some(c) => et(E::Non(Box::new(c.clone())), suite) });
+            let tous = mac.etats.iter().zip(&propres).enumerate().fold(E::K(false), |a, (k, (e, l))| ou(a, et(mac.vaut(e.code), chaine(l, E::K(bit(k))))));
+            let hors = if trous > 0 && n > 0 && bit(autres.unwrap_or(0)) { mac.etats.iter().fold(E::K(true), |a, e| et(a, E::Non(Box::new(mac.vaut(e.code))))) } else { E::K(false) };
+            let e = chaine(&communs, ou(tous, hors));
+            self.ajoute(i, tete, true, (!rate && n > 0).then_some(e));
+        }
+    }
+
+    /// Ce qui dépend de la puce : état de départ, états où rien ne mène.
+    fn finit_machines(&mut self) {
+        for m in self.machines.clone() {
+            let sorties: Vec<&Sortie> = m.sig.iter().filter_map(|i| self.sorties.iter().find(|o| o.s == *i)).collect();
+            if sorties.len() < m.sig.len() || m.etats.is_empty() {
+                continue;
+            }
+            let depart: u64 = sorties.iter().zip(&m.poids).filter(|(o, _)| o.depart).map(|(_, w)| w).sum();
+            let mut vus = m.atteints.clone();
+            vus.extend([depart, m.etats[0].code]);
+            if sorties.iter().any(|o| o.raz.is_some()) {
+                vus.insert(0);
+            }
+            if sorties.iter().any(|o| o.rau.is_some()) {
+                vus.insert(m.poids.iter().sum());
+            }
+            if let Some(e) = m.etats.iter().skip(1).find(|e| e.code == depart) {
+                let aide = if self.f.remise == Remise::Commune { "Change les valeurs des états si le premier doit être celui du départ." } else { "Change les valeurs des états, ou mets une barre devant les broches de la machine pour partir de 0." };
+                self.dit(Gravite::Avis, e.j, format!("À la mise sous tension, « {} » démarre dans l'état « {} ».", m.nom, e.nom), aide);
+            }
+            for e in m.etats.iter().filter(|e| !vus.contains(&e.code)) {
+                self.dit(Gravite::Avis, e.j, format!("Aucun passage ne mène à l'état « {} ».", e.nom), "");
+            }
+        }
+    }
+
     fn ligne_variable(&mut self, q: &mut Lecteur) -> Res<()> {
         q.i = 1;
         let n = q.nom("un nom")?;
@@ -852,6 +1081,14 @@ impl Contexte {
             let (sig, poids) = match self.trouve(&n.s, n.p)? {
                 Ref::Broche(i) => (vec![i], None),
                 Ref::Groupe(i) => (self.groupes[i].sig.clone(), Some(self.groupes[i].poids.clone())),
+                Ref::Variable(_) if !nie && self.machines.iter().any(|m| m.etats.iter().any(|e| cle(&e.nom) == k)) => {
+                    // un état seul : sa machine doit s'y trouver
+                    let (m, e) = self.machines.iter().find_map(|m| m.etats.iter().find(|e| cle(&e.nom) == k).map(|e| (m, e))).unwrap();
+                    for (i, w) in m.sig.iter().zip(&m.poids) {
+                        if apres { t.attend.push((*i, Attendu::Niveau(e.code & w != 0))) } else { t.met.push((*i, e.code & w != 0)) }
+                    }
+                    continue;
+                }
                 Ref::Variable(_) => return faute(n.p, "Un essai se fait sur des broches ou des groupes.", ""),
             };
             for i in &sig {
@@ -870,7 +1107,13 @@ impl Contexte {
                     t.attend.extend(sig.iter().map(|i| (*i, Attendu::Coupee)));
                     continue;
                 }
-                let (x, jv) = q.nb("une valeur")?;
+                let machine = q.cur().filter(|c| c.t == T::Nom).and_then(|_| self.machine_de(self.noms[&k]));
+                let (x, jv) = if let Some(m) = machine {
+                    let e = q.nom("un état")?;
+                    (self.machines[m].etats[self.etat_de(m, &e.s, e.p)?].code, e)
+                } else {
+                    q.nb("une valeur")?
+                };
                 v = x;
                 let max = poids.as_ref().map_or(1, |p| p.iter().sum());
                 if v > max {
@@ -889,6 +1132,13 @@ impl Contexte {
         }
         Ok(t)
     }
+}
+
+fn et(a: E, b: E) -> E {
+    match (a, b) { (E::K(false), _) | (_, E::K(false)) => E::K(false), (E::K(true), x) | (x, E::K(true)) => x, (a, b) => E::Et(Box::new(a), Box::new(b)) }
+}
+fn ou(a: E, b: E) -> E {
+    match (a, b) { (E::K(true), _) | (_, E::K(true)) => E::K(true), (E::K(false), x) | (x, E::K(false)) => x, (a, b) => E::Ou(Box::new(a), Box::new(b)) }
 }
 
 /// Une ligne de table : `3 -> 0110-`, `4..7 -> 1`, `autres -> 0`.
@@ -934,17 +1184,30 @@ fn debut(j: &[Jeton]) -> &'static str {
     if j[0].t != T::Nom {
         return "";
     }
-    let k = cle(&j[0].s);
+    let k = match cle(&j[0].s) { k if k == "etat" => "état".into(), k => k };
     let affecte = matches!(j.get(1).map(|x| x.t), Some(T::Signe("=" | ":=" | "." | ".." | ",")));
-    DEBUTS.iter().find(|d| d.0 == k || d.1 == k && !affecte).map_or("", |d| d.0)
+    DEBUTS.iter().find(|d| d.0 == k && RESERVES.contains(&d.0) || (d.0 == k || d.1 == k) && !affecte).map_or("", |d| d.0)
 }
 fn est_rang(j: &[Jeton]) -> bool {
     matches!(j[0].t, T::Nb(_)) || j[0].t == T::Nom && matches!(cle(&j[0].s).as_str(), "autres" | "others") && matches!(j.get(1).map(|x| x.t), None | Some(T::Signe("->" | "=>" | "-")))
 }
 
+/// `autres -> REPOS`, dans une machine.
+fn est_autres(j: &[Jeton]) -> bool {
+    est_rang(j) && j[0].t == T::Nom && j.get(2).is_none_or(|x| x.t == T::Nom)
+}
+/// Ligne qui appartient à la machine déclarée au-dessus.
+fn est_passage(j: &[Jeton]) -> bool {
+    matches!(debut(j), "état" | "si" | "sinon") || matches!(j[0].t, T::Signe("->" | "=>")) || est_autres(j)
+}
+/// Suite d'une machine. Un mot seul, en cours de frappe, ne la coupe pas en deux.
+fn dans_machine(j: &[Jeton]) -> bool {
+    est_passage(j) || j.len() == 1 && j[0].t == T::Nom && debut(j).is_empty()
+}
+
 pub fn analyse(source: &str, mem: &mut Memoire) -> Analyse {
     let puce = puces::cherche("ATF16V8B").unwrap();
-    let mut c = Contexte { puce, f: puces::famille(puce.f), noms: HashMap::new(), signaux: vec![], groupes: vec![], variables: vec![], sorties: vec![], diag: vec![] };
+    let mut c = Contexte { puce, f: puces::famille(puce.f), noms: HashMap::new(), signaux: vec![], groupes: vec![], variables: vec![], machines: vec![], sorties: vec![], diag: vec![] };
 
     // une ligne qui commence ou finit par un opérateur continue la précédente
     let mut lignes: Vec<Ligne> = vec![];
@@ -978,6 +1241,15 @@ pub fn analyse(source: &str, mem: &mut Memoire) -> Analyse {
         c.garde(r);
     }
 
+    // puis les machines, dont les états servent partout
+    let mut machines = std::collections::VecDeque::new();
+    for i in 0..lignes.len() {
+        if debut(&lignes[i].q.j) == "machine" {
+            let (tete, suite) = lignes[i..].split_first_mut().unwrap();
+            let n = suite.iter().take_while(|l| dans_machine(&l.q.j)).count();
+            machines.push_back(c.declare_machine(&mut tete.q, &mut suite[..n]));
+        }
+    }
     let (mut commandes, mut essais) = (vec![], vec![]);
     let mut suite = lignes.into_iter().peekable();
     while let Some(mut lg) = suite.next() {
@@ -990,6 +1262,17 @@ pub fn analyse(source: &str, mem: &mut Memoire) -> Analyse {
                 }
                 c.ligne_table(&mut lg.q, rangs)
             }
+            "machine" => {
+                let mut l = vec![];
+                while suite.peek().is_some_and(|s| dans_machine(&s.q.j)) {
+                    l.extend(suite.next());
+                }
+                if let Some(m) = machines.pop_front().flatten() {
+                    c.passages(m, lg.q.j[1].p, l);
+                }
+                continue;
+            }
+            _ if est_passage(&lg.q.j) => faute(lg.q.j[0].p, format!("« {} » doit suivre une ligne « machine ».", lg.q.j[0].s), "Par exemple « machine FEU = Q1, Q0 »."),
             "groupe" => c.ligne_groupe(&mut lg.q),
             "variable" => c.ligne_variable(&mut lg.q),
             "essai" => {
@@ -1015,6 +1298,9 @@ pub fn analyse(source: &str, mem: &mut Memoire) -> Analyse {
     }
     let essais: Vec<Essai> = essais.into_iter().filter_map(|mut q| { let r = c.ligne_essai(&mut q); c.garde(r) }).collect();
     let mode = controle(&mut c, mem);
+    if !c.diag.iter().any(|d| d.grave == Gravite::Erreur) {
+        c.finit_machines();
+    }
 
     let horloge = if c.sorties.iter().any(|o| o.reg) { c.f.clk } else { 0 };
     let oe = if mode == Mode::Registre { c.f.oe } else { 0 };
@@ -1028,7 +1314,7 @@ pub fn analyse(source: &str, mem: &mut Memoire) -> Analyse {
     }
     c.sorties.sort_by_key(|o| std::cmp::Reverse(o.b));
     c.diag.sort_by_key(|d| (d.grave == Gravite::Avis, d.l, d.c));
-    Analyse { puce: c.puce, erreurs: c.diag.iter().filter(|d| d.grave == Gravite::Erreur).count(), signaux: c.signaux, groupes: c.groupes, variables: c.variables.into_iter().map(|v| v.0).collect(), sorties: c.sorties, diag: c.diag, mode, horloge, essais }
+    Analyse { puce: c.puce, erreurs: c.diag.iter().filter(|d| d.grave == Gravite::Erreur).count(), signaux: c.signaux, groupes: c.groupes, variables: c.variables.into_iter().map(|v| v.0).collect(), machines: c.machines, sorties: c.sorties, diag: c.diag, mode, horloge, essais }
 }
 
 /* ---------- changement de nom ---------- */
@@ -1062,18 +1348,18 @@ pub fn renomme(texte: &str, ancien: &str, nouveau: &str, mem: &mut Memoire) -> R
     for (l, t) in texte.split('\n').enumerate() {
         let Ok(j) = decoupe(t, l) else { return Err(format!("Corrige d'abord la ligne {} : elle contient un signe inconnu.", l + 1)) };
         let tete = if j.is_empty() { "" } else { debut(&j) };
-        if j.is_empty() || tete == "puce" || est_rang(&j) {
+        if j.is_empty() || tete == "puce" || est_rang(&j) && !est_autres(&j) {
             lignes.push(t.to_string());
             continue;
         }
         let signe = |i: usize, s: &str| matches!(j.get(i).map(|x| x.t), Some(T::Signe(x)) if x == s);
         let (mut r, mut fait) = (String::new(), 0);
-        let mut i = !tete.is_empty() as usize;
+        let mut i = (!tete.is_empty() || est_autres(&j)) as usize;
         while i < j.len() {
             let (a, av) = (&j[i], i.wrapping_sub(1));
             i += 1;
             // après un point, une commande ; après « = » dans un essai, Z veut dire coupée
-            if a.t != T::Nom || signe(av, ".") || tete == "essai" && signe(av, "=") {
+            if a.t != T::Nom || signe(av, ".") || tete == "essai" && signe(av, "=") && cle(&a.s) == "z" {
                 continue;
             }
             let plage = match (signe(i, ".."), j.get(i + 1).filter(|b| b.t == T::Nom)) {
