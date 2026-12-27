@@ -1,0 +1,42 @@
+/* Assistant « Pas à pas » : fenêtre au centre, atelier flouté derrière. z-index sous les .wnd (70) : la comparaison s'ouvre devant. */
+#programmation.flou { filter:blur(5px); }
+#pap { position:fixed; inset:0; z-index:66; background:rgba(5,7,9,.45); font-size:14px; line-height:1.5; }
+#pap[hidden] { display:none; }
+#pap * { min-width:0; }
+#papWin { position:absolute; left:50%; top:50%; translate:-50% -50%; width:min(980px, calc(100% - 24px)); height:min(640px, calc(100% - 24px)); display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line2); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
+#papBar { display:flex; align-items:center; gap:12px; height:50px; flex:none; background:var(--bar); border-bottom:2px solid var(--acc); cursor:grab; user-select:none; touch-action:none; }
+#papBar .papIc { width:54px; height:100%; display:grid; place-items:center; background:var(--accbg); color:var(--acc); } #papBar .papIc svg { width:24px; height:24px; }
+#papBar b { font-size:15.5px; font-weight:600; white-space:nowrap; } #papNom { flex:1; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #papNum { color:var(--muted); font-size:13px; white-space:nowrap; }
+#papX { width:46px; height:46px; display:grid; place-items:center; color:var(--muted); } #papX:hover { color:var(--ink); }
+#papCorps { flex:1; display:flex; min-height:0; }
+#papEtapes { width:214px; flex:none; margin:0; padding:22px 8px 10px 18px; list-style:none; background:var(--bar); border-right:1px solid var(--line); overflow:auto; }
+#papEtapes li { display:flex; gap:13px; min-height:67px; position:relative; }
+#papEtapes li:not(:last-child)::before { content:''; position:absolute; left:19px; top:40px; bottom:0; width:2px; background:var(--line2); } #papEtapes li.ok:not(:last-child)::before { background:var(--ok); }
+.papP { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; border:2px solid var(--line2); color:var(--muted); background:var(--panel); flex:none; } .papP svg { width:18px; height:18px; }
+#papEtapes .cur .papP { background:var(--acc); border-color:var(--acc); color:var(--acc-ink); box-shadow:0 0 0 5px var(--accbg); }
+#papEtapes .ok .papP { background:var(--okbg); border-color:var(--ok); color:var(--ok); box-shadow:none; } #papEtapes .bad .papP { background:var(--errbg); border-color:var(--err); color:var(--err); box-shadow:none; }
+#papEtapes b { display:block; font-weight:500; line-height:1.35; color:var(--muted); } #papEtapes .ok b { color:var(--ink2); } #papEtapes .cur b { color:var(--ink); font-weight:700; }
+#papEtapes small { font-size:12px; color:var(--muted); } #papEtapes .ok small { color:var(--ok); } #papEtapes .bad small { color:var(--err); }
+#papPage { flex:1; display:flex; flex-direction:column; gap:16px; padding:20px 26px; overflow:auto; position:relative; }
+.papTete { display:flex; gap:16px; } .papTete > div { flex:1; } .papTete h2 { margin:0 0 4px; font-size:23px; line-height:1.2; } .papTete p { margin:0; color:var(--muted); max-width:62ch; }
+#papAide { width:42px; height:42px; border-radius:50%; border:1px solid var(--accline); color:var(--acc); display:grid; place-items:center; flex:none; } #papAide svg { width:21px; height:21px; } #papAide[aria-expanded=true], #papAide:hover { background:var(--accbg); }
+#papBulle { padding:12px 15px; border-radius:9px; border:1px solid var(--accline); background:var(--accbg); color:var(--ink2); }
+.papCols { flex:1; display:grid; grid-template-columns:minmax(0,1fr) 230px; gap:26px; align-items:start; } .papG { display:flex; flex-direction:column; gap:13px; }
+.papG h3 { margin:0; display:flex; align-items:center; gap:10px; font-size:15px; font-weight:600; } .papG h3::before { content:''; width:4px; height:18px; border-radius:2px; background:var(--acc); }
+.papG dl { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; margin:0; } .papG dt { color:var(--muted); } .papG dd { margin:0; overflow-wrap:anywhere; } .papWarn { color:var(--warn); }
+.papSw { display:flex; align-items:center; gap:12px; min-height:44px; padding:7px 12px; border-radius:8px; border:1px solid var(--line2); text-align:left; } .papSw:hover { background:var(--hover); }
+.papSw i { width:36px; height:20px; border-radius:10px; background:var(--line2); position:relative; flex:none; } .papSw i::after { content:''; position:absolute; left:2px; top:2px; width:16px; height:16px; border-radius:50%; background:#fff; } .papSw[aria-checked=true] i { background:var(--acc); } .papSw[aria-checked=true] i::after { left:18px; }
+.papSw b { font-weight:500; } .papSw small { display:block; color:var(--muted); font-size:12.5px; }
+.papB { display:inline-flex; align-items:center; justify-content:center; gap:9px; height:40px; padding:0 17px; border-radius:8px; border:1px solid var(--line2); background:var(--panel2); color:var(--ink); font-size:14px; font-weight:600; white-space:nowrap; } .papB:hover:not(:disabled) { background:var(--hover); } .papB:disabled { opacity:.4; cursor:default; }
+.papB.prim { background:var(--acc); border-color:var(--acc); color:var(--acc-ink); } .papB.prim:hover:not(:disabled) { background:var(--acc); filter:brightness(1.08); } .papBs { display:flex; flex-wrap:wrap; gap:10px; }
+#pap :focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+.papJauge { height:10px; border-radius:5px; background:var(--field); border:1px solid var(--line2); overflow:hidden; } .papJauge i { display:block; height:100%; width:0; background:var(--acc); } .papPct { color:var(--muted); }
+.papRes { display:flex; gap:13px; padding:12px 15px; border-radius:9px; border:1px solid; } .papRes .ico { width:23px; height:23px; } .papRes b { display:block; font-size:15px; } .papRes span { color:var(--ink2); overflow-wrap:anywhere; }
+.papRes.ok { border-color:var(--ok); background:var(--okbg); } .papRes.ok .ico { color:var(--ok); } .papRes.bad { border-color:var(--err); background:var(--errbg); } .papRes.bad .ico { color:var(--err); }
+#papCtl { margin:0; padding:0; list-style:none; display:grid; gap:7px; } #papCtl li { display:flex; flex-wrap:wrap; gap:2px 10px; align-items:center; color:var(--muted); } #papCtl .ico { color:var(--line2); } #papCtl .ok { color:var(--ink2); } #papCtl .ok .ico { color:var(--ok); } #papCtl .bad, #papCtl .bad .ico { color:var(--err); } #papCtl small { color:var(--muted); }
+.papFig { display:grid; gap:9px; justify-items:center; text-align:center; font-size:13px; color:var(--muted); } .papFig canvas { max-width:100%; border-radius:9px; background:var(--field); border:1px solid var(--line2); } .papFig svg { width:200px; max-width:100%; }
+.papMin { font:600 44px/1 var(--mono); } .papDuree { display:flex; gap:10px; align-items:center; color:var(--muted); } .papDuree input { width:76px; height:38px; padding:0 10px; border-radius:7px; border:1px solid var(--line2); background:var(--field); color:var(--ink); }
+#papPied { display:flex; gap:10px; align-items:center; padding:11px 18px; border-top:1px solid var(--line); background:var(--bar); flex:none; } #papPied > span { flex:1; color:var(--muted); font-size:13px; }
+@media (max-height: 720px) { .papFig svg.papZif { width:170px; } #papEtapes li { min-height:58px; } }
+.papJauge.prep i { width:30% !important; animation:papPrep 1.2s ease-in-out infinite alternate; } @keyframes papPrep { from { transform:translateX(0); } to { transform:translateX(233%); } }
+body:has(#pap:not([hidden])) #cmpFix { display:none !important; }   /* pendant l'assistant, la comparaison ne sert qu'à regarder */

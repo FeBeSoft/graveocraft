@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/logigal.css">
 <link rel="stylesheet" href="css/memoire.css">
+<link rel="stylesheet" href="css/pasapas.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute"><defs>
@@ -20,7 +21,13 @@
     <symbol id="i-erase" viewBox="0 0 24 24"><path d="m7 21-4-4 10.5-10.5a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11 21"/><path d="M7 21h14"/><path d="m9 11 6 6"/></symbol>
     <symbol id="i-write" viewBox="0 0 24 24"><rect x="5" y="13" width="14" height="9" rx="1.5"/><path d="M8 11v2M12 11v2M16 11v2"/><path d="M12 9V2"/><path d="m8.5 5.5 3.5-3.5 3.5 3.5"/></symbol>
     <symbol id="i-verify" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
-    <symbol id="i-auto" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-guide" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><path d="M5 7.5v9M11 5h10M11 19h6"/><path d="m11 12 2.5 2.5L19 9"/></symbol>
+    <symbol id="i-prep" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="1.5"/><path d="M10.5 3a1.5 1.5 0 0 0 3 0M7 8H3.5M7 12H3.5M7 16H3.5M20.5 8H17M20.5 12H17M20.5 16H17"/></symbol>
+    <symbol id="i-uv" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="5" rx="1.5"/><path d="M7 11v3M12 11v5M17 11v3"/><rect x="7" y="18" width="10" height="3.5" rx="1"/></symbol>
+    <symbol id="i-off" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-bad" viewBox="0 0 24 24"><path d="M12 5v9M12 18.5v.1"/></symbol>
     <symbol id="i-fill" viewBox="0 0 24 24"><path d="m19 11-8-8-8.5 8.5a2 2 0 0 0 0 2.8l5.2 5.2a2 2 0 0 0 2.8 0z"/><path d="M5 2 7 4"/><path d="M21 15s-2 2.2-2 3.5a2 2 0 0 0 4 0C23 17.2 21 15 21 15z"/></symbol>
     <symbol id="i-goto" viewBox="0 0 24 24"><path d="M4 12h12"/><path d="m12 6 6 6-6 6"/><path d="M20 4v16"/></symbol>
     <symbol id="i-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/></symbol>
@@ -92,7 +99,7 @@
       <button class="tb danger chipop" data-cmd="erase" data-need="erase" title="Effacer (F7)"><svg class="big"><use href="#i-erase"/></svg><span class="lbl">Effacer</span></button>
       <button class="tb primary chipop" data-cmd="program" data-need="write" title="Programmer : tampon → puce (F8)"><svg class="big"><use href="#i-write"/></svg><span class="lbl">Programmer</span></button>
       <button class="tb chipop" data-cmd="verify" data-need="read" title="Vérifier : puce = tampon ? (F9)"><svg class="big"><use href="#i-verify"/></svg><span class="lbl">Vérifier</span></button>
-      <button class="tb go chipop" data-cmd="auto" data-need="write" title="Auto : programmer puis vérifier (F10)"><svg class="big"><use href="#i-auto"/></svg><span class="lbl">Auto</span></button>
+      <button class="tb go chipop" data-cmd="pasapas" data-need="write" title="Pas à pas : l'assistant efface, contrôle, programme et vérifie (F10)"><svg class="big"><use href="#i-guide"/></svg><span class="lbl">Pas à pas</span></button>
       <button class="tb chipop" data-cmd="serial" data-need="write" title="Programmer en série : un numéro de série différent dans chaque puce"><svg class="big"><use href="#i-serial"/></svg><span class="lbl">Série</span></button>
     </div></div>
     <div class="tgroup"><span class="glabel">Tampon</span><div class="row">
@@ -238,6 +245,7 @@
     <div class="tgroup"><span class="glabel">Résultat</span><div class="row">
       <button class="tb primary" id="lg-jed" title="Fabriquer le fichier des fusibles"><svg class="big"><use href="#i-code"/></svg><span class="lbl">Créer .jed</span></button>
       <button class="tb go" id="lg-envoi" title="Mettre le .jed dans le tampon et passer à la programmation"><svg class="big"><use href="#i-write"/></svg><span class="lbl">Vers puce</span></button>
+      <button class="tb" id="lg-pdf" title="Enregistrer un rapport en PDF : brochage, table de vérité et équations"><svg class="big"><use href="#i-pdf"/></svg><span class="lbl">Rapport</span></button>
     </div></div>
   </nav>
   <div class="corps3">
@@ -423,6 +431,13 @@
 <div class="dlg" id="dlg"><div class="dh" id="dlgT"></div><div class="db"><div id="dlgM"></div><input id="dlgI"></div>
   <div class="df" id="dlgF"></div></div>
 
+<!-- ===== assistant « Pas à pas » (pasapas.js) ===== -->
+<div id="pap" hidden><div id="papWin" role="dialog" aria-modal="true" aria-labelledby="papTitre">
+  <div id="papBar"><span class="papIc"><svg class="ico"><use href="#i-guide"/></svg></span><b id="papTitre">Programmer pas à pas</b><span id="papNom" data-notr></span><span id="papNum"></span><button id="papX" title="Fermer (Échap)" aria-label="Fermer (Échap)"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div id="papCorps"><ol id="papEtapes"></ol><div id="papPage"></div></div>
+  <div id="papPied"></div>
+</div></div>
+
 <div id="atMenu" role="menu" aria-label="Ateliers" hidden></div>
 <div class="ziftip" id="tip"></div>
 <script src="js/hexfile.js"></script>
@@ -431,9 +446,11 @@
 <script src="js/i18n.js"></script>
 <script src="js/rapport.js"></script>
 <script src="js/app.js"></script>
+<script src="js/rapport-gal.js"></script>
 <script src="js/logigal.js"></script>
 <script src="js/memoire-calculs.js"></script>
 <script src="js/memoire.js"></script>
 <script src="js/ateliers.js"></script>
+<script src="js/pasapas.js"></script>
 </body>
 </html>

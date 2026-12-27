@@ -93,3 +93,5 @@ chip pin and or xor not in group let test state if else
 puce broche et ou oux non dans groupe variable essai état si sinon
 Feu tricolore, machine à états
 Traffic light, state machine
+Helvetica
+Courier
