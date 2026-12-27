@@ -180,6 +180,17 @@
     "PALCE16V8"
    ],
    "datasheet": "https://www.microchip.com/en-us/product/atf16v8b"
+  },
+  {
+   "match": "(GAL|ATF|PALCE)20V8",
+   "title": "20V8",
+   "description": "Circuit logique programmable à 24 broches, 8 sorties.",
+   "equivalents": [
+    "GAL20V8B",
+    "ATF20V8B",
+    "PALCE20V8"
+   ],
+   "datasheet": "https://www.farnell.com/datasheets/147204.pdf"
   }
  ]
 }

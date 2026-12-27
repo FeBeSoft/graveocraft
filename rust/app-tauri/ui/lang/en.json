@@ -562,6 +562,7 @@
   "SRAM 1 Mbit (128K × 8), 5 V. Elle perd son contenu sans courant.": "SRAM, 1 Mbit (128K × 8), 5 V. It loses its contents without power.",
   "SRAM 4 Mbit (512K × 8), 5 V. Elle perd son contenu sans courant.": "SRAM, 4 Mbit (512K × 8), 5 V. It loses its contents without power.",
   "Circuit logique programmable à 20 broches, 8 sorties.": "20-pin programmable logic device, 8 outputs.",
+  "Circuit logique programmable à 24 broches, 8 sorties.": "24-pin programmable logic device, 8 outputs.",
   "Sur les 8052 et compatibles, P1.0 et P1.1 servent aussi au compteur T2.": "On the 8052 and compatibles, P1.0 and P1.1 are also used by the T2 counter.",
   "Joins le fichier enregistré à l'e-mail, puis envoie-le. Si aucune messagerie ne s'ouvre, écris à": "Attach the saved file to the e-mail, then send it. If no mail program opens, write to",
   "Copier": "Copy",
