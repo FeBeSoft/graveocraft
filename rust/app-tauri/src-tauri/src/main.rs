@@ -354,10 +354,15 @@ struct OpenedFile {
     bytes: Vec<u8>,
 }
 
+/// Dossier de départ d'« Ouvrir » : le dernier utilisé s'il existe encore, sinon `documents`.
+fn start_dir(last: Option<String>, documents: &Path) -> PathBuf {
+    last.map(PathBuf::from).filter(|d| d.is_dir()).unwrap_or_else(|| documents.into())
+}
+
 /// Choisit et lit un fichier (.bin, .hex…). Titre et filtres viennent de l'interface, déjà traduits.
 #[tauri::command]
-async fn open_file(app: AppHandle, state: State<'_, AppState>, title: String, filters: Vec<(String, Vec<String>)>) -> Result<Option<OpenedFile>, String> {
-    let choice = dialogue::Choice { title: Some(title), dir: Some(state.paths.documents.clone()), name: None, filters };
+async fn open_file(app: AppHandle, state: State<'_, AppState>, title: String, dir: Option<String>, filters: Vec<(String, Vec<String>)>) -> Result<Option<OpenedFile>, String> {
+    let choice = dialogue::Choice { title: Some(title), dir: Some(start_dir(dir, &state.paths.documents)), name: None, filters };
     let Some(path) = dialogue::open(choice).await else { return Ok(None) };
     let bytes = read_steps(app, path.clone()).await?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -534,7 +539,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{copy_datasheet, read_blocks, read_languages, write_blocks};
+    use super::{copy_datasheet, read_blocks, read_languages, start_dir, write_blocks};
+
+    #[test]
+    fn ouvrir_reprend_le_dernier_dossier_s_il_existe_encore() {
+        let (ici, doc) = (std::env::temp_dir(), std::path::Path::new("documents"));
+        assert_eq!(start_dir(Some(ici.display().to_string()), doc), ici);
+        assert_eq!(start_dir(Some("Z:\\disparu\\roms".into()), doc), doc);
+        assert_eq!(start_dir(None, doc), doc);
+    }
 
     #[test]
     fn datasheet_copiee_sous_le_nom_de_la_puce_sans_rien_remplacer() {

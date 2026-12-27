@@ -29,7 +29,7 @@ const DEFAULTS = {
   theme: 'dark', driver: null,
   app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, report: true, confirm: true, ascii: true, pinColors: true, zifNums: true, leverTop: false, logMax: 5000, autoConnect: true, updateAuto: false, dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
     serial: { addr: 0, len: 2, fmt: 'le', start: 1, step: 1, next: 1, detect: false } },
-  drivers: {}, favorites: {}, recents: {}, lastChip: {}, rapports: {},
+  drivers: {}, favorites: {}, recents: {}, lastChip: {}, rapports: {}, openDir: '',
 };
 const S = {
   boot: null, drv: null, sheet: null, devices: [], byKey: new Map(),
@@ -430,8 +430,8 @@ function renderStats() {
   const put = (id, k) => { const v = has ? GCFile.digest(k, S.buf) : '-'; $(id + 'L').textContent = GCFile.SUMS[k][0]; $(id).textContent = v.length > 8 ? v.slice(0, 8) + '…' : v.length === 8 ? v.slice(0, 4) + ' ' + v.slice(4) : v; $(id).title = has ? `${GCFile.SUMS[k][0]} : ${v} (clic : copier)` : ''; $(id).dataset.v = has ? v : ''; };
   put('stSum', kind); put('stCrc', second);
   $('stFile').textContent = S.bufName || '-'; $('stFile').title = S.bufPath || ''; renderTitle();
-  const d = S.cmp?.kind === 'chip' ? S.cmp.diffs.length : null;
-  $('stChip').innerHTML = d == null ? (S.lastRead ? '<span style="color:var(--ok)">= puce</span>' : '-') : d ? `<span style="color:var(--err)">≠ ${d} octet${d > 1 ? 's' : ''}</span>` : '<span style="color:var(--ok)">= puce</span>';
+  const d = S.cmp?.kind === 'chip' ? S.cmp.diffs.length : S.lastRead ? diffList(S.buf, S.lastRead).length : null;
+  $('stChip').innerHTML = d == null ? '-' : d ? `<span style="color:var(--err)">≠ ${d} octet${d > 1 ? 's' : ''}</span>` : '<span style="color:var(--ok)">= puce</span>';
   let nf = 0; for (let i = 0; i < S.size; i++) if (S.buf[i] !== 0xff) nf++;
   $('nonFF').textContent = has ? `${nf.toLocaleString('fr-FR')} / ${S.size.toLocaleString('fr-FR')}` : '-';
   $('modInfo').textContent = S.modified ? 'oui' : 'non'; $('modInfo').style.color = S.modified ? 'var(--acc)' : '';
@@ -878,12 +878,12 @@ $('cmpL').onscroll = () => { $('cmpR').scrollTop = $('cmpL').scrollTop; }; $('cm
 $('cmpFix').onclick = () => { closeWnd('wCmp'); runProgram({ addrs: S.cmp.diffs.slice(), label: 'Reprogrammation' }); };
 
 /* ===================== fenêtre de progression ===================== */
-const job = { t0: 0, timer: null, steps: [], kind: 'idle', label: '', g: 0, end: null, ready: true, prep: '' };   // ready : premier bloc reçu ; prep : 'now', 'done' ou 'fail'
+const job = { t0: 0, timer: null, steps: [], kind: 'idle', label: '', g: 0, end: null, ready: true, prep: '', contact: '' };   // ready : premier bloc reçu ; prep : 'now', 'done' ou 'fail' ; contact : broche(s) sans contact
 /** Fenêtre de progression et rappel dans la barre du bas. */
 function jobSet(kind, state, meta = '', f = null) {
   job.kind = kind; job.state = state; job.meta = meta;
-  const run = kind === 'run', dot = 'dot' + (kind === 'ok' ? ' on' : kind === 'bad' ? ' bad' : '');
-  $('wJob').classList.remove('idle', 'run', 'ok', 'bad'); $('wJob').classList.add(kind);
+  const run = kind === 'run', dot = 'dot' + ({ ok: ' on', bad: ' bad', warn: ' warn' }[kind] || '');
+  $('wJob').classList.remove('idle', 'run', 'ok', 'bad', 'warn'); $('wJob').classList.add(kind);
   const prep = run && job.prep === 'now'; $('wJob').classList.toggle('prep', prep);   // jauge animée tant que rien n'est mesurable
   $('jobDot').className = $('sbJobDot').className = dot;
   $('jobState').textContent = $('sbJobState').textContent = state; $('sbJobMeta').textContent = meta;
@@ -896,7 +896,7 @@ function jobSet(kind, state, meta = '', f = null) {
   if (run && !job.liveAct) $('jobAct').style.display = 'none';
 }
 function jobAction(label, cls, fn) { const b = $('jobAct'); b.style.display = label ? '' : 'none'; b.className = 'act ' + (cls || ''); b.innerHTML = label ? `<svg class="ico" style="width:13px"><use href="#i-ext"/></svg>${esc(label)}` : ''; b.onclick = fn; }
-const stepSpans = list => list.map(([s, l]) => `<span class="${s}">${s === 'done' ? '✓' : s === 'fail' ? '✕' : s === 'now' ? '●' : '○'} ${esc(l)}</span>`).join('');
+const stepSpans = list => list.map(([s, l]) => `<span class="${s}">${s === 'done' ? '✓' : s === 'fail' ? '✕' : s === 'warn' ? '!' : s === 'now' ? '●' : '○'} ${esc(l)}</span>`).join('');
 /** `list` : étapes de l'opération ; la préparation du programmateur (tensions, contacts) s'affiche devant, cochée au premier bloc. */
 function jobSteps(list) {
   job.steps = list;
@@ -922,7 +922,9 @@ function jobTick() {
 }
 listen('gc-progress', e => progFn && progFn(e.payload));
 listen('gc-data', e => dataFn && dataFn(e.payload.offset, e.payload.bytes));
-listen('gc-log', e => log(e.payload.kind, e.payload.text));
+/** Ligne du pilote ; une broche sans contact est retenue : le résultat de l'opération ne sera pas fiable. */
+function driverLog(kind, text) { const m = /^Attention, (.+) : la lecture peut être fausse$/.exec(text); if (m) job.contact = m[1]; log(kind, text); }
+listen('gc-log', e => driverLog(e.payload.kind, e.payload.text));
 $('jobCancel').onclick = () => { $('jobCancel').disabled = true; invoke('cancel'); log('warn', 'Annulation demandée…'); };
 $('sbJob').onclick = () => openWnd('wJob');
 
@@ -990,8 +992,9 @@ async function saveOut(cmd, args) {
 async function openWith(title, use) {
   fileStart('open'); filePick();
   try {
-    const f = await invoke('open_file', { title: tr(title), filters: OPEN_FILTERS.map(([l, e]) => [tr(l), e]) });
+    const f = await invoke('open_file', { title: tr(title), dir: S.settings.openDir || null, filters: OPEN_FILTERS.map(([l, e]) => [tr(l), e]) });
     if (!f) { sav.on = ''; closeWnd('wSave'); return null; }
+    const dir = f.path.replace(/[^\\/]*$/, ''); if (dir !== S.settings.openDir) { S.settings.openDir = dir; saveSettings(); }   // repris à la prochaine ouverture
     const bad = await use(f, Uint8Array.from(f.bytes));
     if (bad) { fileFail("Échec de l'ouverture", bad); return null; }
     fileDone('Fichier ouvert', f.path, f.bytes.length);
@@ -1009,7 +1012,7 @@ function updateButtons() {
 async function run(label, steps, fn) {
   if (S.busy) return false;
   if (!(await leaveEdit())) return false;
-  S.busy = true; updateButtons(); job.t0 = performance.now(); job.prep = 'now'; jobSteps(steps); job.label = label; job.g = 0; job.end = null; jobSet('run', 'Préparation…', '', 0);
+  S.busy = true; updateButtons(); job.t0 = performance.now(); job.prep = 'now'; job.contact = ''; jobSteps(steps); job.label = label; job.g = 0; job.end = null; jobSet('run', 'Préparation…', '', 0);
   $('jobCancel').disabled = false; openWnd('wJob'); job.timer = setInterval(jobTick, 250);
   let ok = true;
   try { await fn(); }
@@ -1031,6 +1034,13 @@ const elapsed = () => ((performance.now() - job.t0) / 1000).toFixed(1).replace('
 /** « somme 16 bits E000 », « md5 … » selon l'option choisie. */
 const sumStr = d => `${(GCFile.SUMS[A().sumType] || GCFile.SUMS.sum16)[0].toLowerCase()} ${GCFile.digest(A().sumType, d)}`;
 
+/** Fin d'une opération lue avec une broche sans contact : orange, jamais une réussite. Rend vrai si c'est le cas. */
+function contactWarn(i, state) {
+  if (!job.contact) return false;
+  stepUpdate(i, 'warn'); jobSet('warn', state, `${job.contact} : nettoie les broches, replace la puce et recommence`, 1);
+  jobAction('Journal', 'warn', () => openWnd('wLog')); log('warn', `${state} : ${job.contact}`);
+  return true;
+}
 /** Lit la puce ; `target` 'buf' remplit le tampon en direct, sinon un tableau à part. */
 async function readChip(target, label, lo, hi, live = false) {
   const size = S.size, data = new Uint8Array(size).fill(0xff), known = new Uint8Array(pages()), startPage = S.page;
@@ -1063,16 +1073,27 @@ function finishCompare(back, steps, i) {
   const n = S.cmp.diffs.length;
   if (n) {
     const f = S.cmp.diffs[0]; stepUpdate(i, 'fail');
-    jobSet('bad', `Vérification : ${n} divergence${n > 1 ? 's' : ''}`, `${elapsed()} · première à 0x${h4(f)} · lu ${h2(back[f])}, attendu ${h2(S.buf[f])}`, 1);
+    jobSet('bad', `Vérification : ${n} divergence${n > 1 ? 's' : ''}`, `${elapsed()} · première à 0x${h4(f)} · lu ${h2(back[f])}, attendu ${h2(S.buf[f])}${job.contact ? ' · ' + job.contact : ''}`, 1);
     jobAction('Voir la comparaison', 'bad', () => openWnd('wCmp'));
     log('err', `Vérification : ${n} octet(s) différent(s), premier à 0x${h4(f)} (lu ${h2(back[f])}, attendu ${h2(S.buf[f])})`);
     if (A().autoCompare) openWnd('wCmp');
-  } else {
+  } else if (!contactWarn(i, 'Vérification non fiable')) {
     stepUpdate(i, 'done'); jobSet('ok', 'Vérification OK', `${elapsed()} · identique octet pour octet · ${sumStr(back)}`, 1);
     jobAction('Comparaison', 'ok', () => openWnd('wCmp'));
     log('ok', `Vérification OK : identique octet pour octet (${sumStr(back)})`);
   }
   if ($('wCmp').classList.contains('open')) { di = 0; cPage = n ? Math.floor(S.cmp.diffs[0] / PAGE) : cPage; renderCmp(); }
+}
+/** Résultat d'un contrôle vierge, seul ou après un effacement ; `i` : rang de l'étape. Rend vrai si la puce est sûrement vierge. */
+function blankResult(d, i) {
+  const vide = GCFile.blank(d.length), gal = GCFile.jedecSize(d.length);
+  S.lastRead = d.slice(); S.cmp = null;
+  if (contactWarn(i, 'Contrôle non fiable')) return false;
+  let n = 0, first = -1; for (let k = 0; k < d.length; k++) if (d[k] !== vide[k]) { n++; if (first < 0) first = k; }
+  if (n) { stepUpdate(i, 'fail'); jobSet('bad', 'Puce non vierge', `${n} octet(s) ≠ FF, premier à 0x${h4(first)}`, 1); log('warn', `Puce non vierge : ${n} octet(s) différent(s) de FF, premier à 0x${h4(first)}`); }
+  else { stepUpdate(i, 'done'); jobSet('ok', 'Puce vierge', gal ? `${elapsed()} · tous les fusibles à 1` : `${elapsed()} · tout à FF`, 1); log('ok', gal ? 'Puce vierge ✓ (tous les fusibles à 1)' : 'Puce vierge ✓ (tout à FF)'); }
+  jobAction('', '', null);
+  return !n;
 }
 
 /* ===================== opérations ===================== */
@@ -1081,16 +1102,12 @@ const cmdRead = () => run('Lecture', [['now', 'Lecture']], async () => {
   const before = S.buf.slice();
   let d; try { d = await readChip('buf', 'Lecture', 0, 1); } catch (e) { S.buf.set(before); throw e; }
   record(0, before, d, `lecture de ${S.chip.name}`); S.buf.set(d); S.lastRead = d.slice(); S.bufName = ''; S.bufPath = null; S.modified = false; S.cmp = null; if (S.found) findAll(S.found.pat, S.found.text, true);
+  if (contactWarn(0, 'Lecture non fiable')) return;
   stepUpdate(0, 'done'); jobSet('ok', 'Lecture terminée', `${elapsed()} · ${sumStr(d)}`, 1); jobAction('', '', null);
   log('ok', `Lecture terminée en ${elapsed()} - ${sumStr(d)}`);
 });
 const cmdBlank = () => run('Contrôle vierge', [['now', 'Lecture'], ['', 'Contrôle']], async () => {
-  const d = await readChip('other', 'Contrôle vierge', 0, 1); stepUpdate(0, 'done');
-  const vide = GCFile.blank(d.length), gal = GCFile.jedecSize(d.length);
-  S.lastRead = d.slice(); let n = 0, first = -1; for (let i = 0; i < d.length; i++) if (d[i] !== vide[i]) { n++; if (first < 0) first = i; }
-  if (n) { stepUpdate(1, 'fail'); jobSet('bad', 'Puce non vierge', `${n} octet(s) ≠ FF, premier à 0x${h4(first)}`, 1); log('warn', `Puce non vierge : ${n} octet(s) différent(s) de FF, premier à 0x${h4(first)}`); }
-  else { stepUpdate(1, 'done'); jobSet('ok', 'Puce vierge', gal ? `${elapsed()} · tous les fusibles à 1` : `${elapsed()} · tout à FF`, 1); log('ok', gal ? 'Puce vierge ✓ (tous les fusibles à 1)' : 'Puce vierge ✓ (tout à FF)'); }
-  jobAction('', '', null);
+  const d = await readChip('other', 'Contrôle vierge', 0, 1); stepUpdate(0, 'done'); blankResult(d, 1);
 });
 const cmdVerify = () => run('Vérification', [['now', 'Lecture'], ['', 'Comparaison']], async () => {
   log('info', 'Vérification par relecture…');
@@ -1106,10 +1123,11 @@ async function runProgram({ addrs = null, verify = A().verify, label = 'Programm
   if (!noConfirm && !(await confirmOp(erase ? 'Effacer la puce ?' : label + ' ?', `${diffOnly ? "La puce est d'abord relue, puis seuls les octets différents sont écrits dans" : `${erase ? 'Écrire FF dans' : 'Écrire'} <b>${list.length.toLocaleString('fr-FR')}</b> octet(s) dans`} <b>${esc(S.chip.name)}</b>.<br>Le contenu actuel de la puce sera remplacé.`, erase ? 'Effacer' : 'Programmer'))) return false;
   const steps = [['now', erase ? 'Effacement' : diffOnly ? 'Écriture' : `Écriture ${list.length.toLocaleString('fr-FR')} o`]]; if (verify) steps.push(['', 'Vérification']);
   const w = diffOnly ? 1 : 0; if (diffOnly) { steps[0][0] = ''; steps.unshift(['now', 'Lecture']); }   // w : rang de l'étape d'écriture
-  let same = false;
+  let same = false, vide = false;
   const ok = await run(label, steps, async () => {
     if (diffOnly) {
       const now = await readChip('other', 'Lecture', 0, 0.2);
+      if (job.contact) throw new Error(`${job.contact} : opération arrêtée, nettoie les broches et replace la puce`);
       list = list.filter(a => now[a] !== target[a]); stepUpdate(0, 'done');
       if (!list.length) { same = true; S.lastRead = now.slice(); S.cmp = null; job.steps.forEach((_, i) => stepUpdate(i, 'done')); jobSet('ok', 'Rien à écrire', 'la puce contient déjà ces données', 1); jobAction('', '', null); log('ok', 'La puce contient déjà ces données : rien à écrire'); return; }
       stepUpdate(w, 'now');
@@ -1120,11 +1138,12 @@ async function runProgram({ addrs = null, verify = A().verify, label = 'Programm
     if (erase && list.length === size) await call({ op: 'erase', device: S.chip.key });
     else await call({ op: 'write', device: S.chip.key, addrs: list.length === size ? [] : list, params: { wait: A().wait } }, target);
     stepUpdate(w, 'done'); log('ok', `${erase ? 'Effacement terminé' : 'Écriture terminée'} en ${elapsed()}`);
-    if (erase) { record(0, S.buf.slice(), target, 'effacement'); S.buf.set(target); S.bufName = ''; S.bufPath = null; S.modified = false; }
-    if (verify) { stepUpdate(w + 1, 'now'); cFollow = true; const back = await readChip('other', 'Vérification', 0.75, 1, true); finishCompare(back, job.steps, w + 1); }
+    if (erase) closeWnd('wCmp');   // l'effacement ne touche ni au tampon ni à son fichier
+    if (erase && verify) { stepUpdate(w + 1, 'now'); vide = blankResult(await readChip('other', 'Vérification', 0.75, 1), w + 1); }
+    else if (verify) { stepUpdate(w + 1, 'now'); cFollow = true; const back = await readChip('other', 'Vérification', 0.75, 1, true); finishCompare(back, job.steps, w + 1); }
     else { S.lastRead = target.slice(); S.cmp = null; jobSet('ok', label + ' terminée', `${elapsed()} · ${list.length} octet(s)`, 1); jobAction('', '', null); }
   });
-  return ok && (same || !verify || !S.cmp?.diffs.length);
+  return ok && !job.contact && (erase && verify ? vide : same || !verify || !S.cmp?.diffs.length);
 }
 
 /* ===================== rapport de programmation d'une puce non testée ===================== */
@@ -1151,7 +1170,7 @@ async function programReport(opts = {}) {
   const ok = await runProgram(opts);
   if (!job.state || job.state === 'Rien à écrire') return ok;   // refusé à la confirmation, ou aucune écriture
   const cle = chip.key + (ok ? '+' : '-');
-  if (GCRapport.proposer({ option: A().report, status: chip.status, ok, suivi: repSuivi(chip), annule: job.state === 'Opération annulée', deja: rep.vus.has(cle) })) {
+  if (GCRapport.proposer({ option: A().report, status: chip.status, ok, suivi: repSuivi(chip), annule: job.state === 'Opération annulée' || !!job.contact, deja: rep.vus.has(cle) })) {
     rep.vus.add(cle);
     openReport({ chip, op: opts.label || 'Programmation', ok, detail: job.meta, log: S.log.slice(S.log.indexOf(last) + 1) });
   }
@@ -1666,7 +1685,7 @@ const HELP = {
     <tr><td>Identifier ${kb('F2')}</td><td>Cherche la puce présente (EEPROM I²C pour l'instant).</td></tr>
     <tr><td>Lire ${kb('F5')}</td><td>Puce → tampon, affiché en direct.</td></tr>
     <tr><td>Vierge ? ${kb('F6')}</td><td>Vérifie que la puce ne contient que des FF.</td></tr>
-    <tr><td>Effacer ${kb('F7')}</td><td>Écrit FF partout (EEPROM) ; une EPROM s'efface aux UV, sauf la W27C512, effacée par le programmateur.</td></tr>
+    <tr><td>Effacer ${kb('F7')}</td><td>Écrit FF partout (EEPROM) ; une EPROM s'efface aux UV, sauf la W27C512, effacée par le programmateur. Le tampon ne change pas.</td></tr>
     <tr><td>Programmer ${kb('F8')}</td><td>Tampon → puce, puis vérification si l'option est cochée.</td></tr>
     <tr><td>Vérifier ${kb('F9')}</td><td>Relit la puce et la compare au tampon.</td></tr>
     <tr><td>Auto ${kb('F10')}</td><td>Programmer puis vérifier.</td></tr>

@@ -53,6 +53,7 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 .dot { width:7px; height:7px; border-radius:50%; background:var(--dim); flex:none; }
 .dot.on { background:var(--ok); box-shadow:0 0 0 3px var(--okbg); }
 .dot.bad { background:var(--err); box-shadow:0 0 0 3px var(--errbg); }
+.dot.warn { background:var(--warn); box-shadow:0 0 0 3px var(--warnbg); }
 .iconbtn { width:30px; height:30px; display:grid; place-items:center; border-radius:7px; color:var(--muted); flex:none; }
 .iconbtn:hover { background:var(--hover); color:var(--ink); }
 
@@ -89,12 +90,13 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 .job .act { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px; border-radius:6px; border:1px solid var(--line2); color:var(--ink2); font-size:12px; white-space:nowrap; }
 .job .act:hover { background:var(--hover); }
 .job .act.bad { border-color:var(--errbg); color:var(--err); background:var(--errbg); }
+.job .act.warn { border-color:var(--warnbg); color:var(--warn); background:var(--warnbg); }
 .bar { height:5px; border-radius:99px; background:var(--field); overflow:hidden; }
 .bar > i { display:block; height:100%; width:0; background:linear-gradient(90deg, var(--acc), #FF8A00); border-radius:99px; transition:width .12s linear; }
 #savBar { transition:none; }   /* avance déjà pas à pas */
-.job.ok .bar > i { background:var(--ok); } .job.bad .bar > i { background:var(--err); }
+.job.ok .bar > i { background:var(--ok); } .job.bad .bar > i { background:var(--err); } .job.warn .bar > i { background:var(--warn); }
 .job .steps { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--dim); }
-.job .steps span.done { color:var(--ok); } .job .steps span.fail { color:var(--err); } .job .steps span.now { color:var(--acc); }
+.job .steps span.done { color:var(--ok); } .job .steps span.fail { color:var(--err); } .job .steps span.warn { color:var(--warn); } .job .steps span.now { color:var(--acc); }
 
 /* ---------- corps ---------- */
 .body { min-height:0; display:grid; grid-template-columns:284px minmax(0,1fr) 352px; }
