@@ -29,6 +29,7 @@ async function maj() {
   enCours = true;
   try {
     do { encore = false; R = await invoke('logigal_analyse', { texte: texte() }); } while (encore);
+    fait = []; fronts = 0;
     noms = new Map(); sorties = new Map(R.sorties.map(o => [o.s, o]));
     R.signaux.forEach((s, i) => noms.set(cle(s.nom), { genre: 'broche', i, ...s }));
     R.groupes.forEach(g => noms.set(cle(g.nom), { genre: 'groupe', ...g })); R.variables.forEach(v => noms.set(cle(v), { genre: 'variable', nom: v }));
@@ -36,7 +37,20 @@ async function maj() {
     dessine(); pied(); if (frappe && !acI) propose(false); frappe = false;
   } catch (e) { log('err', 'LogiGAL : ' + e); } finally { enCours = false; }
 }
-async function geste(nom, args = {}) { R.vue = await invoke('logigal_geste', { nom, signal: 0, valeur: false, ...args }); brochage(); }
+/** Compte rendu du dernier clic sur Horloge ou Repos, et nombre de fronts depuis le repos. */
+let fait = [], fronts = 0;
+const etatMachine = (m, vue) => { const v = m.sig.reduce((s, i, k) => s + (vue.v[i] ? m.poids[k] : 0), 0); return m.etats.find(e => e.code === v)?.nom ?? String(v); };
+async function geste(nom, args = {}) {
+  const de = R, avant = R.vue, apres = await invoke('logigal_geste', { nom, signal: 0, valeur: false, ...args }); if (R !== de) return;
+  R.vue = apres; fait = [];
+  if (nom === 'repos') { fronts = 0; fait = ['Repos : entrées à 0, mémoires comme à la mise sous tension.']; }
+  if (nom === 'horloge') {
+    const n = ++fronts, ms = R.machines.filter(m => m.sig.length), chg = R.sorties.filter(o => o.reg && avant.v[o.s] !== apres.v[o.s]).length;
+    fait = ms.map(m => { const a = etatMachine(m, avant), b = etatMachine(m, apres); return a === b ? `Front ${n} : ${m.nom} reste sur « ${a} ». Change une entrée pour avancer.` : `Front ${n} : ${m.nom} passe de « ${a} » à « ${b} ».`; });
+    if (!ms.length) fait = [chg > 1 ? `Front ${n} : ${chg} mémoires ont changé.` : chg ? `Front ${n} : une mémoire a changé.` : `Front ${n} : aucune mémoire n'a changé. Change une entrée pour avancer.`];
+  }
+  brochage();
+}
 const P = () => F[R.puce.f], termesDe = b => (P().termes.find(t => t[0] === b) || [])[1], reservee = b => (P().pris.find(p => p[0] === b) || [])[1];
 const oe = () => P().nom === '20RA10' || R.mode === 'registre' ? P().oe : 0;
 /** Verte si le pilote du programmateur sait vraiment l'écrire. */
@@ -189,9 +203,10 @@ function brochage() {
   const g = R.groupes.filter(x => x.sig.every(i => !R.signaux[i].sortie)), sg = R.groupes.filter(x => x.sig.every(i => R.signaux[i].sortie) && !noms.get(cle(x.nom))?.machine), lib = p.termes.map(t => t[0]).filter(b => !parB.has(b)), zif = p.zif;
   $('insp').innerHTML = `<h2>Brochage et simulation<span>vu de dessus</span></h2><div class="dip${p.n > 24 ? ' p28' : ''}">${h}<div class="boitier" data-notr><b>${R.puce.nom.match(/^\D*/)[0]}</b><small>${R.puce.nom.replace(/^\D*/, '')}</small></div></div>
   <div class="lgd"><span><i></i>signal actif</span><span>le chiffre est le niveau sur la broche</span></div>
-  ${R.erreurs ? '' : `<div class="note">${!V.stable ? 'Ce montage oscille : une sortie se relit elle-même sans se stabiliser.' : R.horloge ? "Clique sur une entrée pour la changer, sur ↑ pour donner un front d'horloge." : 'Clique sur une entrée pour la changer, les sorties suivent.'}</div>`}
+  ${R.erreurs ? '' : `<div class="note">${!V.stable ? 'Ce montage oscille : une sortie se relit elle-même sans se stabiliser.' : R.horloge ? "Clique sur le 0 ou le 1 d'une entrée pour la changer, puis sur Horloge pour avancer." : 'Clique sur une entrée pour la changer, les sorties suivent.'}</div>`}
   ${g.length + sg.length && !R.erreurs ? `<div class="grp" data-notr>${g.map(x => `<label>${esc(x.nom)}<input data-g="${esc(cle(x.nom))}" value="${hexa(x, V.v)}" spellcheck="false"></label>`).join('')}${sg.map(x => `<label>${esc(x.nom)}<input value="${x.sig.some(i => V.z[i]) ? 'Z' : hexa(x, V.v)}" disabled></label>`).join('')}</div>` : ''}
   ${R.machines.some(m => m.sig.length) && !R.erreurs ? `<div class="grp mach" data-notr>${R.machines.map(m => { const v = m.sig.reduce((s, i, k) => s + (V.v[i] ? m.poids[k] : 0), 0), z = m.sig.some(i => V.z[i]), e = m.etats.find(e => e.code === v); return `<label>${esc(m.nom)}<b class="${e && !z ? 'eta' : ''}">${z ? 'Z' : e ? esc(e.nom) : v}</b></label>`; }).join('')}</div>` : ''}
+  ${R.erreurs ? '' : `<div class="fait" role="status">${fait.map(f => `<div>${esc(f)}</div>`).join('')}</div>`}
   ${lib.length ? `<div class="lgd">${lib.length > 1 ? `Broches libres : ${lib.join(', ')}. Laissées en haute impédance, rien ne sort dessus.` : `Broche libre : ${lib[0]}. Laissée en haute impédance, rien ne sort dessus.`}</div>` : ''}
   ${zif ? `<div class="lgd">Sur le ZIF : broche 1 en face du ${zif}, encoche vers le levier.</div>` : ''}${etatDe(R.puce) === 'rouge' ? '<div class="lgd">Le TOP853 ne connaît pas cette puce. Son .jed servira avec un autre programmateur.</div>' : ''}${p.partage ? '<div class="lgd">Les 64 termes sont partagés entre toutes les sorties.</div>' : ''}`;
 }

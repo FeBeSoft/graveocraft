@@ -61,7 +61,7 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 .toolbar { display:flex; align-items:stretch; gap:6px; padding:8px 12px; background:var(--bar); border-bottom:1px solid var(--line); }
 .tgroup { display:flex; flex-direction:column; gap:4px; padding-right:6px; border-right:1px solid var(--line); flex:none; }
 .tgroup .glabel { font-size:10px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); padding-left:4px; }
-.tgroup .row { display:flex; gap:4px; }
+.tgroup .row { display:flex; gap:4px; } .tgroup .row:hover { background:none; }
 .tb { width:74px; height:66px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; border-radius:9px; border:1px solid transparent; color:var(--ink2); }
 .tb:hover { background:var(--hover); border-color:var(--line); }
 .tb .big { width:26px; height:26px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }

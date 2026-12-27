@@ -80,10 +80,11 @@
 #gal .br .no { color:#A2A8B2; position:absolute; font-size:10.5px; z-index:1; } #gal .br.g .no { left:calc(50% - 40px); } #gal .br.r .no { right:calc(50% - 40px); }
 #gal .br .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink2); } #gal .br .pa { width:12px; height:12px; background:#C9CDD3; flex:none; } #gal .br.libre .nm { color:var(--muted); }
 #gal .br .lv { width:24px; height:22px; border-radius:5px; border:1px solid var(--line2); display:grid; place-items:center; font-weight:600; color:var(--muted); background:var(--field); flex:none; } #gal .br.on .lv { background:var(--acc); color:var(--acc-ink); border-color:transparent; } #gal .br.hz .lv { border-style:dashed; }
-#gal button.br:hover .lv { border-color:var(--acc); } #gal .br.s .nm { color:var(--ok); } #gal .br.al .nm { color:var(--err); } #gal .br.ma .nm { color:var(--blue); }
+#gal button.br .lv { border-color:var(--accline); color:var(--ink); } #gal button.br.on .lv { color:var(--acc-ink); } #gal button.br:hover .lv { border-color:var(--acc); } #gal .br.s .nm { color:var(--ok); } #gal .br.al .nm { color:var(--err); } #gal .br.ma .nm { color:var(--blue); }
 #gal .lgd { display:flex; flex-wrap:wrap; gap:6px 14px; color:var(--muted); font-size:12px; } #gal .lgd > span { display:flex; align-items:center; gap:6px; } #gal .lgd i { width:11px; height:11px; border-radius:3px; background:var(--acc); }
 #gal .note { padding:8px 10px; border-radius:8px; border:1px solid var(--line2); background:var(--warnbg); font-size:12.5px; color:var(--ink2); }
 #gal .mach b { margin-left:auto; min-width:96px; height:28px; padding:0 9px; border-radius:7px; background:var(--field); display:grid; place-items:center; font:600 12px var(--mono); }
+#gal .fait:empty { display:none; } #gal .fait { padding:8px 10px; border-radius:8px; background:var(--okbg); color:var(--ink); font-size:12.5px; } #lg-zero { margin-left:8px; }
 #gal .grp { display:flex; flex-direction:column; gap:6px; } #gal .grp label { display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12px; color:var(--ink2); } #gal .grp input { margin-left:auto; width:96px; height:28px; border-radius:7px; border:1px solid var(--line2); background:var(--field); color:var(--ink); font:12px var(--mono); padding:0 8px; }
 
 #gal .status { overflow:hidden; } #gal #lg-jl { overflow:hidden; text-overflow:ellipsis; }
