@@ -45,6 +45,7 @@ fn engine(d: &DeviceDef) -> Result<Engine, String> {
             Ok(Engine::I2c(i2c::Chip { size: d.size, addr_bytes: ab }))
         }
         Some("eprom") => parallel(parallel::Kind::Eprom),
+        Some("eprom512") => parallel(parallel::Kind::Eprom512),
         Some("w27") => parallel(parallel::Kind::W27),
         Some("flash") => parallel(parallel::Kind::Flash),
         Some("eeprom") => parallel(parallel::Kind::Eeprom),
@@ -330,7 +331,7 @@ mod tests {
                 Engine::Mcs51(size) => { assert_eq!(size, 2048); (20, 11) }
                 Engine::Parallel(c) => match c.kind {
                     parallel::Kind::Eprom => { assert_eq!(c.size, 32768); (28, 7) }
-                    parallel::Kind::W27 => { assert_eq!(c.size, 65536); (28, 7) }
+                    parallel::Kind::W27 | parallel::Kind::Eprom512 => { assert_eq!(c.size, 65536); (28, 7) }
                     parallel::Kind::Eeprom => { assert_eq!(c.size, 8192); (28, 7) }
                     parallel::Kind::Sram if c.size == 32768 => (28, 7),
                     _ => (32, 5),
@@ -345,6 +346,7 @@ mod tests {
     fn chips_captured_on_topwin_are_enabled() {
         for (key, ops) in [
             ("AMD_Am27C256_12_75V", "read|write|blank|verify"),
+            ("SGS_THOMSON_M27CC512", "read|write|blank|verify"),
             ("WINBOND_W27C512", "read|write|erase|blank|verify"),
             ("SST_SST39SF010", "read|write|erase|blank|verify"),
             ("SST_SST39SF040", "read|write|erase|blank|verify"),
@@ -361,6 +363,8 @@ mod tests {
         }
         assert!(matches!(engine(find("ATMEL_ATF16V8B").unwrap()), Ok(Engine::Gal(gal::ATF16V8B))));
         assert!(matches!(engine(find("LATTICE_GAL20V8B").unwrap()), Ok(Engine::Gal(gal::GAL20V8B))));
-        assert!(device_for("AMD_Am27C256_12_75V", "erase").is_err(), "une EPROM ne s'efface qu'aux UV");
+        for k in ["AMD_Am27C256_12_75V", "SGS_THOMSON_M27CC512"] {
+            assert!(device_for(k, "erase").is_err(), "une EPROM ne s'efface qu'aux UV");
+        }
     }
 }

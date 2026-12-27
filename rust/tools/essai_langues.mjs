@@ -33,6 +33,9 @@ const CAS = [
   ['Aucun pilote trouvé : place gc_driver_<modèle>.dll dans drivers\\<modèle>\\ à côté de GraveoCraft.exe.', 'No driver found: put gc_driver_<modèle>.dll in drivers\\<modèle>\\ next to GraveoCraft.exe.'],
   ['v0.1.0 bêta 20261227', 'v0.1.0 beta 20261227'], ['Port COM5 ouvert', 'Port COM5 opened'], ['128 blocs de 1024 octets écrits et relus', '128 blocks of 1024 bytes written and read back'],
   ['Tampon enregistré : C:\\Users\\a\\b.gci', 'Buffer saved: C:\\Users\\a\\b.gci'], ['SST39SF010', 'SST39SF010'],
+  ['pas de contact sur la broche 7 (ZIF 13) : nettoie les broches, replace la puce et recommence', 'no contact on pin 7 (ZIF 13): clean the pins, reseat the chip and try again'],
+  ['Lecture non fiable : pas de contact sur la broche 7 (ZIF 13)', 'Unreliable read: no contact on pin 7 (ZIF 13)'],
+  ['0,9 s · première à 0x0010 · lu 00, attendu FF · pas de contact sur la broche 7 (ZIF 13)', '0,9 s · first at 0x0010 · read 00, expected FF · no contact on pin 7 (ZIF 13)'],
 ];
 const essais = {
   async 'anglais : textes assemblés par le code'() { const w = await langue('en'); for (const [fr, en] of CAS) assert.equal(w.GC_I18N.t(fr), en); },

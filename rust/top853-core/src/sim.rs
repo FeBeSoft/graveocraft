@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Model {
     Eprom,
+    Eprom512,
     W27,
     Flash,
     Eeprom,
@@ -69,7 +70,7 @@ pub struct Firmware {
 impl Firmware {
     pub fn new(model: Model, mem: Vec<u8>) -> Self {
         let contacts = match (model, mem.len()) {
-            (Model::Eprom | Model::W27 | Model::Eeprom, _) | (Model::Sram, 32768) => [0xc0, 0xff, 0xff, 0xff, 0x03],
+            (Model::Eprom | Model::Eprom512 | Model::W27 | Model::Eeprom, _) | (Model::Sram, 32768) => [0xc0, 0xff, 0xff, 0xff, 0x03],
             (Model::Flash | Model::Sram, _) => [0xf0, 0xff, 0xff, 0xff, 0x0f],
             (Model::Mcs51, _) => [0x00, 0xfc, 0xff, 0x3f, 0x00],
             (Model::Microwire, _) => [0; 5],
@@ -86,7 +87,7 @@ impl Firmware {
     fn addr_pins(&self) -> &'static [usize] {
         match self.model {
             Model::Eprom => &[31, 30, 27, 29, 8, 32, 33],
-            Model::W27 => &[31, 30, 27, 29, 8, 32, 33, 7],
+            Model::W27 | Model::Eprom512 => &[31, 30, 27, 29, 8, 32, 33, 7],
             Model::Flash => &[31, 30, 27, 29, 8, 32, 33, 7, 6, 34, 5],
             Model::Eeprom => &[31, 30, 27, 29, 8],
             _ => &[31, 30, 27, 29, 8, 32, 7, 35, 6, 34, 5],
@@ -109,7 +110,7 @@ impl Firmware {
         match self.model {
             Model::Mcs51 | Model::Gal16 => 30,
             Model::Gal20 => 32,
-            Model::Eprom | Model::W27 | Model::Eeprom => 34,
+            Model::Eprom | Model::Eprom512 | Model::W27 | Model::Eeprom => 34,
             Model::Sram if self.mem.len() == 32768 => 34,
             _ => 36,
         }
@@ -121,7 +122,7 @@ impl Firmware {
         if self.model == Model::Flash { 35 } else { 33 }
     }
     fn data_out(&self) -> u8 {
-        let we_idle = matches!(self.model, Model::Eprom | Model::W27) || self.pins[self.we()];
+        let we_idle = matches!(self.model, Model::Eprom | Model::Eprom512 | Model::W27) || self.pins[self.we()];
         if self.vpp_pins[28] {
             return 0xff;
         }
@@ -225,6 +226,18 @@ impl Firmware {
                     self.burn(a, d);
                 }
             }
+            Model::Eprom512 if p == 26 => {
+                if fall {
+                    self.pulse = false;
+                }
+                if rise && self.pulse && self.on() && self.vpp_pins[28] && self.pins[28] && self.dir == 0x0f {
+                    if self.vpp_volts != 0x7f || self.vpp_pins.iter().filter(|&&v| v).count() != 1 {
+                        self.faults.push("27C512 : 12,7 V sur la seule broche 22 attendus".into());
+                    }
+                    let (a, d) = (self.addr(), self.latch);
+                    self.burn(a, d);
+                }
+            }
             Model::W27 if p == 26 => {
                 if fall {
                     self.pulse = false;
@@ -244,7 +257,7 @@ impl Firmware {
                     if self.stubborn > 0 { self.stubborn -= 1 } else { self.mem.fill(0xff) }
                 }
             }
-            Model::W27 if p == 28 && fall && self.vpp_pins[28] => self.faults.push("/OE à 0 sous VPP".into()),
+            Model::W27 | Model::Eprom512 if p == 28 && fall && self.vpp_pins[28] => self.faults.push("/OE à 0 sous VPP".into()),
             Model::W27 if p == 30 && fall && self.vpp_pins[30] => self.faults.push("A9 à 0 sous VPP".into()),
             Model::Eeprom if p == 33 && rise && self.on() && !self.pins[26] && self.pins[28] => {
                 let a = self.addr();
