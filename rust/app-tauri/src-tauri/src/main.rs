@@ -543,6 +543,7 @@ fn main() {
             equations::logigal_geste,
             equations::logigal_jed,
             equations::logigal_relit,
+            equations::logigal_releve,
             equations::logigal_renomme,
             equations::logigal_exemples
         ])

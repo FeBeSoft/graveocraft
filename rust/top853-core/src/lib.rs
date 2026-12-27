@@ -17,6 +17,7 @@ pub mod i2c;
 pub mod mcs51;
 pub mod microwire;
 pub mod parallel;
+pub mod releve;
 mod session;
 #[cfg(test)]
 mod sim;

@@ -13,7 +13,7 @@ use gc_plugin_api::{
 };
 use serde_json::{json, Value};
 use std::sync::OnceLock;
-use top853_core::{gal, i2c, mcs51, microwire, parallel, LogKind as CoreKind, Top853};
+use top853_core::{gal, i2c, mcs51, microwire, parallel, releve, LogKind as CoreKind, Top853};
 
 static DEVICES_CSV: &str = include_str!("devices.csv");
 static PHOTO: &[u8] = include_bytes!("photo.png");
@@ -278,6 +278,16 @@ impl Driver for Top853Driver {
                 .map_err(|e| e.to_string())?;
                 Ok(Vec::new())
             }
+            Request::Analyze { device } => {
+                let (d, e) = device_for(&device, "analyze")?;
+                if !matches!(e, Engine::Gal(gal::ATF16V8B)) {
+                    return Err(format!("{} : opération « analyze » non disponible", d.name));
+                }
+                self.ensure_init()?;
+                let r = releve::analyse(&mut self.dev, prog).map_err(|e| e.to_string())?;
+                let lgl = r.lgl().map_err(|e| e.to_string())?;
+                Ok(serde_json::to_vec(&json!({ "lgl": lgl, "outputs": r.sorties(), "unused": releve::numeros(r.libres), "samples": r.mesures })).unwrap())
+            }
             Request::Detect { family } => {
                 if family.as_deref().is_some_and(|f| f != "i2c") {
                     return Err("détection disponible pour l'instant sur les EEPROM I²C (24Cxx) seulement".into());
@@ -354,7 +364,7 @@ mod tests {
             ("STAND_62256_32Kx8", "read|write|verify"),
             ("STAND_628128_128Kx8", "read|write|verify"),
             ("STAND_628512_512Kx8", "read|write|verify"),
-            ("ATMEL_ATF16V8B", "read|write|erase|blank|verify"),
+            ("ATMEL_ATF16V8B", "read|write|erase|blank|verify|analyze"),
             ("LATTICE_GAL20V8B", "read|write|erase|blank|verify"),
         ] {
             assert_eq!(find(key).unwrap().ops.join("|"), ops, "{key}");

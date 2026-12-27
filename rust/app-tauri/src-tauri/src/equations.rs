@@ -46,6 +46,18 @@ pub fn logigal_relit(jed: &str, source: &str, langue: &str) -> Result<String, St
     logigal::relecture::relit(jed, source, langue == "fr")
 }
 
+/// Équations réduites d'une GAL relevée par ses broches (`texte` : une table par sortie), relues dans le .jed qui en est tiré.
+#[tauri::command]
+pub async fn logigal_releve(texte: String, source: String, langue: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut a = Atelier::default();
+        a.analyse(&texte);
+        logigal::relecture::relit(&a.jed()?, &source, langue == "fr")
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Texte où un signal, un groupe ou une variable a changé de nom.
 #[tauri::command]
 pub fn logigal_renomme(etat: State<Equations>, texte: &str, ancien: &str, nouveau: &str) -> Result<String, String> {

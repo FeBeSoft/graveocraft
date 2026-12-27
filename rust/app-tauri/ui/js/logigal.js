@@ -88,7 +88,7 @@ function dessine() {
   $('nom').textContent = R.puce.nom; $('couleur').className = 'badge ' + CB[e]; $('couleur').innerHTML = `<i class="dot ${e}"></i>${MOT[e]}`;
   $('etat').className = 'badge ' + (R.erreurs ? 'err' : faux ? 'warn' : pret ? 'ok' : ''); $('etat').textContent = R.erreurs ? nb(R.erreurs, 'erreur') : faux ? ESSAIS_RATES(faux) : pret ? 'Équations bonnes' : 'Vide';
   $('mode').textContent = R.mode === 'unique' || !R.sorties.length ? nb(R.sorties.length, 'sortie') : `${nb(R.sorties.length, 'sortie')}, mode ${R.mode} choisi tout seul`;
-  $('jed').disabled = !pret || !P().jed; $('envoi').disabled = !pret || e !== 'vert' || G.occupe(); $('horl').disabled = !R.horloge || R.erreurs > 0; $('zero').disabled = R.erreurs > 0;
+  $('jed').disabled = !pret || !P().jed; $('envoi').disabled = !pret || e !== 'vert' || G.occupe(); $('analyse').disabled = !analysable() || G.occupe(); $('horl').disabled = !R.horloge || R.erreurs > 0; $('zero').disabled = R.erreurs > 0;
   $('jed').title = P().jed ? 'Fabriquer le fichier des fusibles' : `Le .jed de la ${P().nom} n'est pas encore pris en charge.`;
   $('envoi').title = e === 'vert' ? 'Mettre le .jed dans le tampon et passer à la programmation' : 'GravéoCraft ne programme pas encore cette puce. Le .jed peut quand même être créé.';
   liste();
@@ -307,6 +307,25 @@ async function relitTampon() {
   const g = G.jedTampon(); if (!g || !await quitte()) return;
   const mal = await relit(g.jed, g.fichier || g.nom, g.fichier || tr(g.lue ? `${g.nom}, lue dans la puce` : `${g.nom}, contenu du tampon`)); if (mal) return refus(mal);
 }
+/** GAL que le programmateur sait relever par ses broches, de préférence celle du texte. */
+const analysable = () => { const l = G.puces().filter(c => c.ops.includes('analyze')); return l.find(c => c.name.toUpperCase() === R?.puce.nom) || l[0]; };
+/** Équations de la GAL en place, retrouvées en essayant toutes ses entrées. */
+async function analyse() {
+  const c = analysable(); if (!c || G.occupe() || !await quitte()) return;
+  const oui = await G.dialog({ title: 'Analyser une GAL', buttons: [['Annuler', null], ['Analyser', true]],
+    message: `<p>${esc(tr(`Mets l'${c.name} dans le support, broche 1 en ZIF ${c.pin1}, et bloque le levier.`))}</p><p>Elle est alimentée en 5 V et toutes ses entrées sont essayées. Son contenu n'est ni lu ni modifié.</p><p>Une GAL à mémoires (compteur, registre) sera refusée.</p>` });
+  if (!oui) return;
+  if (!await G.connecte()) return refus('Programmateur non connecté : vérifie le câble USB.');
+  let mal = null;
+  await G.analyseGal(c, async r => {
+    const nom = tr(`${c.name}, relevée par ses broches`); let t = r.lgl;
+    // trop de termes pour la puce : les tables relevées restent affichées, avec le motif
+    try { t = await invoke('logigal_releve', { texte: r.lgl, source: nom, langue: window.GC_I18N.code }); } catch (e) { mal = e; }
+    charge(t, { path: null, nom: c.name + '_analyse.lgl' }); propre = ''; garde(); pied();
+  });
+  dessine();   // les boutons étaient bloqués pendant les mesures
+  if (mal) await refus(mal);
+}
 /** Texte d'un .lgl venu du disque, ou .jed à relire. Rend le motif en cas de refus. */
 function recoit(f, octets) {
   if (/\.jed$/i.test(f.name)) return relit(new TextDecoder().decode(octets), f.name);
@@ -365,7 +384,7 @@ function touche(e) {
   e.preventDefault();
 }
 
-$('neuf').onclick = neuf; $('ouvre').onclick = ouvreFic; $('sauve').onclick = () => sauve(false); $('sous').onclick = () => sauve(true); $('jed').onclick = creeJed; $('envoi').onclick = versPuce;
+$('neuf').onclick = neuf; $('ouvre').onclick = ouvreFic; $('sauve').onclick = () => sauve(false); $('sous').onclick = () => sauve(true); $('jed').onclick = creeJed; $('analyse').onclick = analyse; $('envoi').onclick = versPuce;
 /** Menu sous un bouton du ruban. `html` : des boutons data-x ; `prend` reçoit celui qui est choisi. */
 let menuDe = null;
 function menu(bouton, html, prend) {
