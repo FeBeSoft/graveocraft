@@ -101,14 +101,14 @@ fn relecture_d_un_jed() {
     use logigal::relecture::relit;
     let mut a = Atelier::default();
     a.analyse("puce GAL22V10\nbroche 1, 2..4 = CK, A, B, C\nbroche 14 = /S\nbroche 23 = Q\nS = A et non B ou C et Q\nQ := A oux Q\nQ.raz = B et C\nS.valide = C");
-    let t = relit(&a.jed().unwrap(), true).unwrap();
-    for l in ["puce GAL22V10", "broche 1 = H", "broche 2..4 = E2..E4", "broche 14 = /S14", "broche 23 = Q23", "S14 = E2 et non E3\n    ou E4 et Q23", "S14.valide = E4", "Q23.raz = E3 et E4"] {
+    let t = relit(&a.jed().unwrap(), "carte\nmère.jed", true).unwrap();
+    for l in ["puce GAL22V10", "# Source : carte mère.jed\n", "broche 1 = H", "broche 2..4 = E2..E4", "broche 14 = /S14", "broche 23 = Q23", "S14 = E2 et non E3\n    ou E4 et Q23", "S14.valide = E4", "Q23.raz = E3 et E4"] {
         assert!(t.contains(l), "« {l} » absent de\n{t}");
     }
-    let en = relit(&a.jed().unwrap(), false).unwrap();
+    let en = relit(&a.jed().unwrap(), "x.jed", false).unwrap();
     assert!(en.contains("chip GAL22V10") && en.contains("Y14 = I2 and not I3") && en.contains("Q23.reset = I3 and I4"), "{en}");
 
-    let non = |t: &str, m: &str| assert!(relit(t, true).unwrap_err().contains(m));
+    let non = |t: &str, m: &str| assert!(relit(t, "", true).unwrap_err().contains(m));
     non("bonjour", "Ce n'est pas un fichier .jed");
     non("\x02x*QF2194*F1*\x03", "Aucun fusible");
     non("\x02x*QF2194*F1*L0000 1*\x03", "vierge, ou protégée");
@@ -118,7 +118,44 @@ fn relecture_d_un_jed() {
     for n in [0, 1, 2194, 2195, 2706, 5828, 5892, 3210, 3274] {
         for d in ["0", "1"] {
             for l in ["L0 01", "L2192 01", "L99999999999999999999 1", "L"] {
-                let _ = relit(&format!("\x02x*QF{n}*F{d}*{l}*\x03"), true);
+                let _ = relit(&format!("\x02x*QF{n}*F{d}*{l}*\x03"), "", true);
+            }
+        }
+    }
+}
+
+#[test]
+fn changement_de_nom() {
+    let ren = |t: &str, a: &str, b: &str| Atelier::default().renomme(t, a, b);
+    let t = "puce 16V8 # E3\nbroche 2..4 = E2..E4\nbroche 12..13 = /S12..S13\nS12 = E2 et non e3\n    ou E4\nS13 = E3\nS12, S13.valide = E2\nessai E3 -> S13";
+    assert_eq!(ren(t, "E3", "CS").unwrap(), "puce 16V8 # E3\nbroche 2..4 = E2, CS, E4\nbroche 12..13 = /S12..S13\nS12 = E2 et non CS\n    ou E4\nS13 = CS\nS12, S13.valide = E2\nessai CS -> S13");
+    let u = ren(t, "S13", "RAM").unwrap();
+    assert!(u.contains("= /S12, /RAM\n") && u.contains("S12, RAM.valide") && u.ends_with("-> RAM"), "{u}");
+    let u = ren("puce 16V8\nbroche 2..5 = E2..E5\nbroche 12 = S\nS = E2 et E3 et E4 et E5", "e2", "RD").unwrap();
+    assert!(u.contains("= RD, E3..E5\n") && u.contains("S = RD et E3"), "{u}");
+    // changer seulement la casse, un groupe ou une variable
+    assert!(ren(t, "E2", "e2").unwrap().contains("e2, E3..E4"));
+    let v = "puce 16V8\nbroche 2..4 = A15..A13\nbroche 12, 13 = S, T\ngroupe adr = A15..A13\nvariable acc = A15 ou A14\nS = adr dans 0x8000..0x9FFF\nT = acc\nessai adr=0x8000 -> S T";
+    let u = ren(&ren(v, "adr", "adresse").unwrap(), "ACC", "accès").unwrap();
+    assert!(u.contains("groupe adresse = ") && u.contains("S = adresse dans") && u.contains("T = accès") && u.contains("essai adresse=0x8000"), "{u}");
+    // le numéro d'une broche donne sa valeur au groupe
+    assert!(ren(v, "A14", "X").unwrap_err().contains("Le groupe « adr »"));
+    for (n, m) in [("A15", "déjà pris"), ("t", "déjà pris"), ("et", "mot du langage"), ("broche", "mot du langage"), ("2A", "Un nom commence"), ("A B", "Un nom commence"), ("", "Un nom commence"), ("A-B", "Un nom commence"), (" X", "Un nom commence"), ("X#", "Un nom commence")] {
+        assert!(ren(v, "S", n).unwrap_err().contains(m), "{n}");
+    }
+    assert!(ren("puce 16V8\nbroche 2 = A\nA @", "A", "B").unwrap_err().contains("ligne 3"));
+    // Z après « = » et les commandes ne sont pas des noms ; un signal peut porter un mot anglais
+    let z = "puce 22V10\nbroche 2, 3 = Z, reset\nbroche 14 = S\nS := Z\nS.valide = Z\nS.reset = reset\nessai -> S=Z";
+    let u = ren(&ren(z, "Z", "OUVRE").unwrap(), "reset", "INIT").unwrap();
+    assert!(u.contains("S.valide = OUVRE\nS.reset = INIT\nessai -> S=Z"), "{u}");
+    assert!(ren(z, "S", "TEST").unwrap().contains("TEST := Z\nTEST.valide = Z"));
+    // tous les noms de tous les exemples, aller et retour
+    for (_, t) in logigal::EXEMPLES_FR.iter().chain(&logigal::EXEMPLES_EN) {
+        let a = analyse(t, &mut Default::default());
+        for n in a.signaux.iter().map(|s| &s.nom).chain(&a.variables).chain(a.groupes.iter().map(|g| &g.nom)) {
+            match ren(t, n, "nouveau_nom") {
+                Ok(u) => assert_eq!(analyse(&u, &mut Default::default()).erreurs, a.erreurs, "{n}\n{u}"),
+                Err(e) => assert!(e.contains("tire ses valeurs"), "{n} {e}"),
             }
         }
     }

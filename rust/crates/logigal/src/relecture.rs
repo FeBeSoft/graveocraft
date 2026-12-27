@@ -153,8 +153,8 @@ fn v20ra10(f: &[bool], fa: &Famille) -> Result<Vec<Macro>, String> {
     }).collect())
 }
 
-/// Texte LogiGAL qui décrit ces fusibles, en français ou en anglais.
-pub fn relit(jed: &str, francais: bool) -> Result<String, String> {
+/// Texte LogiGAL qui décrit ces fusibles, en français ou en anglais. `source` : d'où ils viennent, cité en remarque.
+pub fn relit(jed: &str, source: &str, francais: bool) -> Result<String, String> {
     let f = fusibles(jed)?;
     let mot = |fr: &'static str, en: &'static str| if francais { fr } else { en };
     let (nom, lit): (_, fn(&[bool], &Famille) -> _) = match f.len() {
@@ -210,13 +210,14 @@ pub fn relit(jed: &str, francais: bool) -> Result<String, String> {
         }).collect::<Vec<_>>().join(mot(" et ", " and "))
     };
 
+    let source = source.split_whitespace().collect::<Vec<_>>().join(" ");
     // référence citée dans l'en-tête, sinon la première de la famille
     let entete = jed.split('*').next().unwrap_or("").to_uppercase();
     let puce = puces::references().into_iter().filter(|r| r.f == nom && entete.contains(r.nom)).max_by_key(|r| r.nom.len()).or_else(|| puces::cherche(nom)).map_or(nom, |r| r.nom);
     let mut t = if francais {
-        format!("puce {puce}\n\n# Équations retrouvées dans les fusibles. Les noms d'origine n'y sont pas :\n# E entrée, S sortie, Q mémoire, puis le numéro de broche\n\n")
+        format!("puce {puce}\n\n# Équations retrouvées dans les fusibles. Les noms d'origine n'y sont pas :\n# E entrée, S sortie, Q mémoire, puis le numéro de broche\n# Source : {source}\n\n")
     } else {
-        format!("chip {puce}\n\n# Equations recovered from the fuses. The original names are not there:\n# I input, Y output, Q register, then the pin number\n\n")
+        format!("chip {puce}\n\n# Equations recovered from the fuses. The original names are not there:\n# I input, Y output, Q register, then the pin number\n# Source: {source}\n\n")
     };
 
     // broches qui se suivent, même préfixe et même barre : une seule ligne

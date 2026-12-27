@@ -43,15 +43,17 @@ const puceTop = nom => G.puces().find(c => c.name.toUpperCase() === nom && c.ops
 const etatDe = x => puceTop(x.nom) ? 'vert' : x.etat === 'vert' ? 'orange' : x.etat;
 
 /* ---------- texte coloré, avec les fautes soulignées ---------- */
-function colore() {
-  const parL = {}; if (R) R.diag.forEach(d => (parL[d.l] ??= []).push(d));
-  const mots = /(#.*|\/\/.*)|(0x[\da-f]+|\$[\da-f]+|0b[01]+|\b\d+\b)|([\p{L}_][\p{L}\p{N}_]*)|(->|=>|:=|[=()&|!^\/])/giu, lignes = texte().split('\n');
+/** `ap` : aperçu d'un changement de nom, { t: texte, n: nouveau nom, s: ce qu'il désigne }. */
+function colore(ap = null) {
+  const parL = {}; if (R && !ap) R.diag.forEach(d => (parL[d.l] ??= []).push(d));
+  const mots = /(#.*|\/\/.*)|(0x[\da-f]+|\$[\da-f]+|0b[01]+|\b\d+\b)|([\p{L}_][\p{L}\p{N}_]*)|(->|=>|:=|[=()&|!^\/])/giu, lignes = (ap ? ap.t : texte()).split('\n'), nomme = k => ap && k === cle(ap.n) ? ap.s : noms.get(k);
   $('col').innerHTML = lignes.map((t, l) => {
     const cl = Array(t.length + 1).fill(''), fa = Array(t.length + 1).fill('');
     for (const m of t.matchAll(mots)) {
       const k = m[3] && cle(m[3]), tete = k && !t.slice(0, m.index).trim() && !/^\s*(:?=|\.|,)/.test(t.slice(m.index + k.length));
-      const s = k && noms.get(k), c = m[1] ? 'cm' : m[2] ? 'nb' : m[4] ? 'o' : OPS.has(k) ? 'o' : tete && (TETES.some(x => x.includes(k)) || k === 'autres' || k === 'others') || t[m.index - 1] === '.' && CMDES.has(k) || k === 'horloge' || k === 'clock' && !s ? 'k' : s?.sortie ? 'so' : '';
-      if (c) cl.fill(c, m.index, m.index + m[0].length);
+      const s = k && nomme(k), c = m[1] ? 'cm' : m[2] ? 'nb' : m[4] ? 'o' : OPS.has(k) ? 'o' : tete && (TETES.some(x => x.includes(k)) || k === 'autres' || k === 'others') || t[m.index - 1] === '.' && CMDES.has(k) || k === 'horloge' || k === 'clock' && !s ? 'k' : s?.sortie ? 'so' : '';
+      const la = ap && k === cle(ap.n) && s && c !== 'k' && !/(^|[^.])\.$/.test(t.slice(0, m.index)) ? ' ren-la' : '';
+      if (c || la) cl.fill(c + la, m.index, m.index + m[0].length);
     }
     (parL[l] || []).forEach(d => fa.fill(d.grave === 'avis' ? 'avis' : 'err', d.c, Math.max(d.c + d.n, d.c + 1)));
     let h = '', i = 0; const T = t + ' ';
@@ -81,6 +83,7 @@ function liste() {
 /* ---------- écran ---------- */
 const ESSAIS_RATES = n => n > 1 ? `${n} essais ratés` : '1 essai raté';
 function dessine() {
+  const act = vue === 'noms' ? document.activeElement?.dataset?.r : undefined;
   const av = R.diag.length - R.erreurs, bons = R.essais.filter(x => x.bon).length, faux = R.essais.length - bons, e = etatDe(R.puce); pret = !R.erreurs && R.sorties.length > 0;
   $('nom').textContent = R.puce.nom; $('couleur').className = 'badge ' + CB[e]; $('couleur').innerHTML = `<i class="dot ${e}"></i>${MOT[e]}`;
   $('etat').className = 'badge ' + (R.erreurs ? 'err' : faux ? 'warn' : pret ? 'ok' : ''); $('etat').textContent = R.erreurs ? nb(R.erreurs, 'erreur') : faux ? ESSAIS_RATES(faux) : pret ? 'Équations bonnes' : 'Vide';
@@ -89,10 +92,19 @@ function dessine() {
   $('jed').title = P().jed ? 'Fabriquer le fichier des fusibles' : `Le .jed de la ${P().nom} n'est pas encore pris en charge.`;
   $('envoi').title = e === 'vert' ? 'Mettre le .jed dans le tampon et passer à la programmation' : 'GravéoCraft ne programme pas encore cette puce. Le .jed peut quand même être créé.';
   liste();
-  $('bas').innerHTML = [['code', 'Code', ''], ['diag', 'Erreurs et avis', R.erreurs ? `<span class="n err">${R.erreurs}</span>` : av ? `<span class="n warn">${av}</span>` : '<span class="n ok">0</span>'], ['termes', 'Termes', ''], ['essais', 'Essais', R.essais.length ? `<span class="n ${faux ? 'err' : 'ok'}">${bons}/${R.essais.length}</span>` : ''], ['langage', 'LogiGAL', '']]
+  $('bas').innerHTML = [['code', 'Code', ''], ['noms', 'Variables', ''], ['diag', 'Erreurs et avis', R.erreurs ? `<span class="n err">${R.erreurs}</span>` : av ? `<span class="n warn">${av}</span>` : '<span class="n ok">0</span>'], ['termes', 'Termes', ''], ['essais', 'Essais', R.essais.length ? `<span class="n ${faux ? 'err' : 'ok'}">${bons}/${R.essais.length}</span>` : ''], ['langage', 'LogiGAL', '']]
     .map(([k, t, n]) => `<button role="tab" data-v="${k}" aria-selected="${vue === k}">${t}${n}</button>`).join('');
   $('ed').hidden = vue !== 'code'; $('vue').hidden = vue === 'code'; if (vue !== 'code') fermeAc();
-  $('vue').innerHTML = { code: () => '', diag: vDiag, termes: vTermes, essais: vEssais, langage: vLangage }[vue](); colore(); brochage();
+  $('vue').innerHTML = { code: () => '', noms: vNoms, diag: vDiag, termes: vTermes, essais: vEssais, langage: vLangage }[vue](); colore(); brochage();
+  if (act !== undefined) { const i = $('vue').querySelector(`[data-r="${act}"]`); i?.focus({ preventScroll: true }); i?.select(); }
+}
+/** Tous les noms du texte, modifiables : signaux dans l'ordre des broches, puis groupes et variables. */
+function vNoms() {
+  const l = [...R.signaux].sort((a, b) => a.b - b.b).map(s => { const o = R.sorties.find(o => R.signaux[o.s] === s);
+    return [s.nom, s.sortie ? 'so' : '', s.b, o ? o.reg ? 'Sortie à mémoire' : 'Signal de sortie' : s.b === R.horloge ? 'Horloge' : s.b === oe() ? 'Validation des sorties' : s.vu ? "Signal d'entrée" : 'Pas utilisé', s.b === R.horloge ? '' : s.bas ? 'Actif à 0' : 'Actif à 1']; });
+  const g = R.groupes.map(g => [g.nom, '', '', 'Groupe', g.sig.map(i => R.signaux[i].nom)]), v = R.variables.map(n => [n, '', '', "Bout d'équation", '']), t = [...l, ...g, ...v];
+  if (!t.length) return '<div class="vide">Aucun nom pour le moment. Ils viennent des lignes « broche », « groupe » et « variable » du code.</div>';
+  return `<table class="noms"><thead><tr><th>Nom</th><th>Broche</th><th>Rôle</th><th></th></tr></thead><tbody>${t.map(([n, c, b, r, x], i) => `<tr><td><input data-r="${i}" data-nom="${esc(n)}" data-notr class="${c}" value="${esc(n)}" aria-label="Nom" spellcheck="false" autocomplete="off" maxlength="60"></td><td>${b}</td><td>${r}</td><td${Array.isArray(x) ? ` class="mono" data-notr>${esc(x.join(', '))}` : `>${x}`}</td></tr>`).join('')}</tbody></table><p class="vide">Change un nom puis valide avec Entrée : il est remplacé partout dans le code, sauf dans les remarques.</p>`;
 }
 const vDiag = () => R.diag.length ? R.diag.map(d => `<button class="d" data-l="${d.l}" data-c="${d.c}"><span class="dot ${d.grave === 'erreur' ? 'err' : 'warn'}"></span><span class="li">ligne ${d.l + 1}</span><span>${esc(d.msg)}</span>${d.aide ? `<small>${esc(d.aide)}</small>` : ''}</button>`).join('') : '<div class="vide">Rien à signaler. Les fautes apparaîtront ici et seront soulignées dans le code.</div>';
 const produit = t => t.length ? t.map(([i, k]) => `${k ? '' : `<em>${mot('non', 'not')}</em> `}${esc(R.signaux[i].nom)}`).join(` <em>${mot('et', 'and')}</em> `) : '1';
@@ -165,7 +177,7 @@ function pied() {
 }
 
 /* ---------- autocomplétion ---------- */
-let acL = [], acI = 0, acD = 0, acQ = 0, insere = false, lc = 0;
+let acL = [], acI = 0, acD = 0, acQ = 0, lc = 0;
 const plat = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const fermeAc = () => { $('ac').hidden = true; };
 /** Propositions selon l'endroit : [mot à écrire, explication]. */
@@ -185,6 +197,8 @@ function choix(av) {
   if (fini) return gr ? [[mot('dans ', 'in '), 'tombe dans une plage, 0x8000..0x9FFF'], ['= ', 'vaut exactement']] : [[mot('et ', 'and '), 'les deux'], [mot('ou ', 'or '), "l'un ou l'autre"], [mot('oux ', 'xor '), "l'un des deux seulement"]];
   return [...tous.filter(s => !(s.genre === 'broche' && brut === cle(s.nom) && !/:=/.test(av))).map(sig), [mot('non ', 'not '), "l'inverse"]];
 }
+/** Largeur d'un caractère de l'éditeur. La propriété `font` toute faite est vide quand les ligatures sont coupées : on la recompose. */
+function mesure() { if (lc) return; const c = document.createElement('canvas').getContext('2d'), f = getComputedStyle($('src')); c.font = `${f.fontSize} ${f.fontFamily}`; lc = c.measureText('0'.repeat(50)).width / 50; }
 function propose(force) {
   const t = $('src'), p = t.selectionStart; if (p !== t.selectionEnd || !R) return fermeAc();
   const lig = t.value.slice(t.value.lastIndexOf('\n', p - 1) + 1, p); if (/#|\/\//.test(lig)) return fermeAc();
@@ -195,24 +209,87 @@ function propose(force) {
 }
 function montreAc(q = acQ) {
   acQ = q; const t = $('src'), a = $('ac');
-  if (!lc) { const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(t).font; lc = c.measureText('0'.repeat(50)).width / 50; }
+  mesure();
   const m = plat(t.value.slice(acD, acD + q));
   a.innerHTML = acL.map(([w, d, n], i) => { const k = q ? n.indexOf(m) : 0; return `<div role="option" data-i="${i}" aria-selected="${i === acI}"><b data-notr>${esc(w.slice(0, k))}<u>${esc(w.slice(k, k + q))}</u>${esc(w.slice(k + q))}</b><span>${esc(d)}</span></div>`; }).join('');
   const av = t.value.slice(0, acD), li = av.split('\n').length - 1, co = acD - av.lastIndexOf('\n') - 1, b = t.getBoundingClientRect(); a.hidden = false;
   const h = a.offsetHeight, y = b.top + 8 + (li + 1) * 21 + 2; a.style.left = Math.max(6, Math.min(b.left + co * lc, innerWidth - 348)) + 'px'; a.style.top = (y + h > innerHeight - 30 ? y - h - 25 : y) + 'px'; a.children[acI].scrollIntoView({ block: 'nearest' });
 }
-/** Insère comme une frappe, pour que « Annuler » marche. */
-function insert(t, w) { let ok = false; try { ok = document.execCommand('insertText', false, w); } catch (e) { /* repli ci-dessous */ } if (!ok) { t.setRangeText(w, t.selectionStart, t.selectionEnd, 'end'); change(); } }
+/** Met `w` à la place de la sélection du code. */
+function insert(t, w) { t.setRangeText(w, t.selectionStart, t.selectionEnd, 'end'); foc = -1; fermeAc(); change(); }
 function prendAc(i) {
   frappe = false;
-  const t = $('src'), w = acL[i][0]; t.setSelectionRange(acD, t.selectionStart); insere = true; insert(t, w); insere = false; fermeAc();
+  const t = $('src'), w = acL[i][0]; t.setSelectionRange(acD, t.selectionStart); insert(t, w);
   if (/^(puce|broche|essai|chip|pin|test) $/.test(w)) propose(true);
+}
+
+/* ---------- changement de nom ---------- */
+const renomme = (t, ancien, nouveau) => invoke('logigal_renomme', { texte: t, ancien, nouveau });
+/** Remplace tout le code par `t`, en gardant le curseur en face du même endroit. */
+function pose(t) {
+  const x = $('src'), a = x.value, ed = $('ed'), y = ed.scrollTop, g = ed.scrollLeft, s = x.selectionStart; if (a === t) return;
+  const [i] = ecart(a, t), d = s <= i ? s : Math.max(i, s + t.length - a.length); x.value = t; x.setSelectionRange(d, d); foc = -1; change(); ed.scrollTop = y; ed.scrollLeft = g;
+}
+let ren = null, posClic = 0;   // ren : changement de nom en cours, { nom, base, t }
+/** Nom déclaré à cet endroit du texte, sinon null. Ni dans une remarque, ni après un point. */
+function nomEn(p) {
+  const t = texte(), d = t.lastIndexOf('\n', p - 1) + 1, lig = t.slice(d, (t.indexOf('\n', d) + 1 || t.length + 1) - 1), c = p - d;
+  const m = [...lig.matchAll(/[\p{L}_][\p{L}\p{N}_]*/gu)].find(m => m.index <= c && c <= m.index + m[0].length); if (!m) return null;
+  const av = lig.slice(0, m.index), s = noms.get(cle(m[0])); if (!s || /#|\/\//.test(av) || /(^|[^.])\.$/.test(av) || /^\s*(puce|chip)\b/i.test(av)) return null;
+  return { nom: s.nom, s, p: d + m.index };
+}
+function ouvreRen(p) {
+  const n = nomEn(p); if (!n) return false; fermeAc(); frappe = false;
+  const f = $('ren'), i = $('renI'), t = $('src'), av = t.value.slice(0, n.p), li = av.split('\n').length - 1, co = n.p - av.lastIndexOf('\n') - 1, b = t.getBoundingClientRect();
+  mesure();
+  ren = { ...n, base: t.value, t: t.value, ordre: 0 }; i.value = n.nom; $('renT').textContent = `Renommer ${n.nom}`; f.hidden = false;
+  const h = f.offsetHeight, y = b.top + 8 + (li + 1) * 21 + 4; f.style.left = Math.max(6, Math.min(b.left + 12 + co * lc, innerWidth - 312)) + 'px'; f.style.top = (y + h > innerHeight - 30 ? y - h - 29 : y) + 'px';
+  i.focus({ preventScroll: true }); i.select(); apercu(); return true;
+}
+/** Montre le nouveau nom dans tout le code pendant la frappe, sans encore y toucher. */
+async function apercu() {
+  if (!ren) return; const r = ren, k = ++r.ordre, n = $('renI').value.trim(); let mal = '';
+  try { const t = await renomme(r.base, r.nom, n); if (ren !== r || k !== r.ordre) return; r.t = t; } catch (e) { if (ren !== r || k !== r.ordre) return; r.t = null; mal = String(e); }
+  $('renI').classList.toggle('mal', !!mal); $('renM').classList.toggle('mal', !!mal); $('renM').textContent = mal || 'Entrée pour valider, Échap pour annuler.';
+  colore(mal ? { t: r.base, n: r.nom, s: r.s } : { t: r.t, n, s: r.s });
+}
+/** Ferme la fenêtre. Rend faux si le nom est refusé et qu'on veut le garder. `dehors` : par un clic ailleurs, qui décide du curseur. */
+async function fermeRen(garder, dehors = false) {
+  const r = ren; if (!r) return true;
+  if (garder) { await apercu(); if (ren !== r) return true; if (r.t === null) { $('renI').focus(); return false; } }
+  ren = null; $('ren').hidden = true; if (!dehors) $('src').focus({ preventScroll: true });
+  if (garder && texte() === r.base) { pose(r.t); if (!dehors) $('src').setSelectionRange(r.p, r.p); } colore(); return true;
+}
+/** Depuis le tableau : `i` est la case modifiée. */
+async function renommeCase(i, valide) {
+  const td = i.parentElement, n = i.value.trim(), ancien = i.dataset.nom, base = texte(); let t = null, mal = '';
+  try { t = await renomme(base, ancien, n); } catch (e) { mal = String(e); }
+  if (!i.isConnected || i.value.trim() !== n || texte() !== base) return;
+  i.classList.toggle('mal', !!mal); td.querySelector('small')?.remove(); if (mal) { const s = document.createElement('small'); s.textContent = mal; td.append(s); }
+  if (valide && t !== null && t !== base) { pose(t); log('info', `${ancien} s'appelle maintenant ${n}`); }
 }
 
 /* ---------- texte et fichiers ---------- */
 let gt; const garde = () => { clearTimeout(gt); gt = setTimeout(() => { try { localStorage.setItem(CLE_TEXTE, JSON.stringify({ t: texte(), fic, propre })); } catch (e) { /* stockage plein ou absent : rien de grave */ } }, 300); };
-function change() { colore(); maj(); garde(); }
-function ecrit(t) { const x = $('src'); if (vue !== 'code') { vue = 'code'; if (R) dessine(); } x.focus({ preventScroll: true }); x.select(); if (t) insert(x, t); else document.execCommand('delete'); if (x.value !== t) { x.value = t; change(); } x.setSelectionRange(0, 0); foc = -1; $('ed').scrollTop = 0; }
+/** Partie qui diffère entre deux textes : début, fin dans `a`, fin dans `b`. */
+function ecart(a, b) { let i = 0, j = 0; while (i < a.length && a[i] === b[i]) i++; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++; return [i, a.length - j, b.length - j]; }
+/* L'historique du navigateur est commun à toute la page : il mêle la frappe dans les cases de nom à celle du code. Le code a donc le sien. */
+const H = { l: [''], i: 0, genre: '', quand: 0 };
+/** Retient l'état du code. Une frappe continue ne fait qu'une étape, coupée aux espaces et après une seconde. */
+function note(genre) {
+  const t = texte(), n = performance.now(); if (t === H.l[H.i]) return;
+  const suite = genre && genre === H.genre && n - H.quand < 1000 && H.i === H.l.length - 1 && !/\s/.test(t[$('src').selectionStart - 1] ?? '');
+  H.genre = genre; H.quand = n; H.l.length = H.i + 1; if (suite) H.l[H.i] = t; else { H.l.push(t); if (H.l.length > 300) H.l.shift(); H.i = H.l.length - 1; }
+}
+/** Défait (-1) ou rétablit (1) une étape du code. */
+function pas(d) {
+  if (ren) fermeRen(false); fermeAc(); const x = $('src'), t = H.l[H.i + d]; x.focus({ preventScroll: true }); if (t === undefined) return;
+  const fin = ecart(x.value, t)[2]; H.i += d; H.genre = ''; x.value = t; x.setSelectionRange(fin, fin); foc = -1; frappe = false; change(); va0(fin);
+}
+/** Fait défiler le code jusqu'à cette position si elle est hors de vue. */
+function va0(p) { const ed = $('ed'), y = texte().slice(0, p).split('\n').length * 21; if (y - 21 < ed.scrollTop || y + 21 > ed.scrollTop + ed.clientHeight) ed.scrollTop = Math.max(0, y - ed.clientHeight / 2); }
+function change(genre = '') { note(genre); colore(); maj(); garde(); }
+function ecrit(t) { const x = $('src'); if (vue !== 'code') { vue = 'code'; if (R) dessine(); } x.focus({ preventScroll: true }); x.value = t; change(); x.setSelectionRange(0, 0); foc = -1; $('ed').scrollTop = 0; }
 const quitte = async () => !modifie() || !texte().trim() || (await G.dialog({ title: 'Équations modifiées', message: 'Les derniers changements ne sont pas enregistrés dans un fichier.', buttons: [['Annuler', null], ['Continuer sans enregistrer', true]] })) === true;
 function charge(t, f = { path: null, nom: '' }) { fic = f; propre = t; ecrit(t); garde(); }
 async function neuf() {
@@ -221,14 +298,14 @@ async function neuf() {
 }
 const FUSIBLES = ['Fusibles JEDEC', ['jed']], FILTRES = [['Équations LogiGAL', ['lgl', 'txt']], FUSIBLES, ['Tous les fichiers', ['*']]];
 /** Équations retrouvées dans des fusibles. Rend le motif en cas de refus. */
-async function relit(jed, nom) {
-  let t; try { t = await invoke('logigal_relit', { jed, langue: window.GC_I18N.code }); } catch (e) { return tr(String(e)); }
+async function relit(jed, nom, source = nom) {
+  let t; try { t = await invoke('logigal_relit', { jed, source, langue: window.GC_I18N.code }); } catch (e) { return tr(String(e)); }
   // jamais enregistrées : le premier Enregistrer demandera où
   charge(t, { path: null, nom: nom.replace(/\.[^.]+$/, '') + '.lgl' }); propre = ''; garde(); pied(); log('ok', `Équations retrouvées dans ${nom}`);
 }
 async function relitTampon() {
   const g = G.jedTampon(); if (!g || !await quitte()) return;
-  const mal = await relit(g.jed, g.nom); if (mal) return refus(mal);
+  const mal = await relit(g.jed, g.fichier || g.nom, g.fichier || tr(g.lue ? `${g.nom}, lue dans la puce` : `${g.nom}, contenu du tampon`)); if (mal) return refus(mal);
 }
 /** Texte d'un .lgl venu du disque, ou .jed à relire. Rend le motif en cas de refus. */
 function recoit(f, octets) {
@@ -265,7 +342,7 @@ async function prepare() {
   const l = await invoke('logigal_puces'); F = Object.fromEntries(l.familles.map(f => [f.nom, f])); REFS = l.references;
   let g = null; try { g = JSON.parse(localStorage.getItem(CLE_TEXTE)); } catch (e) { /* premier lancement */ }
   if (typeof g?.t === 'string') { $('src').value = g.t; fic = g.fic || fic; propre = g.propre ?? g.t; }
-  else { propre = (await exemples())[0][1]; $('src').value = propre; }
+  else { propre = (await exemples())[0][1]; $('src').value = propre; } H.l = [texte()]; H.i = 0;
   await maj();
 }
 const exemples = () => invoke('logigal_exemples', { langue: window.GC_I18N.code });
@@ -273,12 +350,14 @@ async function ouvre() {
   try { await (prete ??= prepare()); } catch (e) { prete = null; return log('err', 'LogiGAL : ' + e); }
   appli.hidden = true; gal.hidden = false; API.actif = true; dessine(); pied(); if (vue === 'code') $('src').focus({ preventScroll: true });
 }
-function ferme() { fermeAc(); $('menu').hidden = true; gal.hidden = true; appli.hidden = false; API.actif = false; G.retour(); }
+function ferme() { fermeRen(false); fermeAc(); $('menu').hidden = true; gal.hidden = true; appli.hidden = false; API.actif = false; G.retour(); }
 const aide = () => { vue = 'langage'; dessine(); $('vue').scrollTop = 0; };
 /** Clavier quand la fenêtre est ouverte. Rend vrai si la touche est prise. */
 function touche(e) {
   const k = e.key.toLowerCase(), c = e.ctrlKey && !e.altKey;
+  if (ren && e.target.closest?.('#lg-ren')) { if (e.key === 'Escape') { e.preventDefault(); fermeRen(false); } else if (c || /^F\d+$/.test(e.key)) { if (!/^[acvxz]$/.test(k)) e.preventDefault(); } return; }
   if (e.key === 'F1') aide();
+  else if (e.key === 'F2') { if (vue === 'code') ouvreRen($('src').selectionStart); }
   else if (c && k === 'e') window.GC_ATELIERS.va('programmation'); else if (c && k === 'o') ouvreFic(); else if (c && k === 's') sauve(e.shiftKey);
   else if (e.key === 'Escape') { $('menu').hidden = true; return; }
   else if (/^F([2-9]|10)$/.test(e.key) || c && /^[fgkbip]$/.test(k)) { /* touches de la programmation, sans effet ici */ }
@@ -302,16 +381,22 @@ $('relit').onclick = e => {
   const g = G.jedTampon();
   menu(e.currentTarget, `<button data-x="0">Un fichier .jed...</button><button data-x="1"${g ? '' : ' disabled'}>${g ? `Le tampon (${esc(g.nom)})` : 'Le tampon : pas de GAL dedans'}</button>`, i => i ? relitTampon() : ouvreJed());
 };
+addEventListener('pointerdown', e => { if (ren && !e.target.closest('#lg-ren')) fermeRen(ren.t !== null, true); });
 addEventListener('pointerdown', e => { if (!e.target.closest('#lg-menu,#lg-ex,#lg-relit')) $('menu').hidden = true; });
-for (const [i, c] of [['annule', 'undo'], ['refait', 'redo']]) { $(i).onpointerdown = e => e.preventDefault(); $(i).onclick = () => { if (vue !== 'code') { vue = 'code'; dessine(); } $('src').focus({ preventScroll: true }); document.execCommand(c); }; }
+for (const [i, c] of [['annule', -1], ['refait', 1]]) { $(i).onpointerdown = e => e.preventDefault(); $(i).onclick = () => { if (vue !== 'code') { vue = 'code'; dessine(); } pas(c); }; }
 $('horl').onclick = () => geste('horloge'); $('zero').onclick = () => geste('repos');
 $('src').oninput = e => {
   const t = $('src'); if (t.value !== t.value.normalize('NFC') && !e.isComposing) { const p = t.value.slice(0, t.selectionStart).normalize('NFC').length; t.value = t.value.normalize('NFC'); t.setSelectionRange(p, p); }
-  foc = -1; change(); if (e.inputType === 'insertText' && !e.isComposing && !insere || e.inputType === 'deleteContentBackward' && !$('ac').hidden) { propose(false); frappe = true; } else { frappe = false; fermeAc(); }
+  foc = -1; change(/^(insertText|deleteContentBackward|deleteContentForward)$/.test(e.inputType) ? e.inputType : ''); if (e.inputType === 'insertText' && !e.isComposing || e.inputType === 'deleteContentBackward' && !$('ac').hidden) { propose(false); frappe = true; } else { frappe = false; fermeAc(); }
 };
-$('src').onblur = () => { frappe = false; setTimeout(fermeAc, 120); }; $('src').onclick = () => { frappe = false; fermeAc(); pied(); }; $('src').onkeyup = e => { if (/^(Arrow|Home|End|Page)/.test(e.key) && $('ac').hidden) pied(); }; $('ed').onscroll = fermeAc;
+$('src').onblur = () => { frappe = false; setTimeout(fermeAc, 120); }; $('src').onclick = e => { if (e.detail === 1) posClic = $('src').selectionStart; frappe = false; fermeAc(); pied(); }; $('src').ondblclick = () => ouvreRen(posClic); $('src').onkeyup = e => { if (/^(Arrow|Home|End|Page)/.test(e.key) && $('ac').hidden) pied(); }; $('ed').onscroll = fermeAc;
+$('renI').oninput = apercu; $('ren').onsubmit = e => { e.preventDefault(); fermeRen(true); };
+$('vue').oninput = e => { if (e.target.dataset.r) renommeCase(e.target, false); }; $('vue').onchange = e => { if (e.target.dataset.r) renommeCase(e.target, true); };
+$('vue').onkeydown = e => { const i = e.target; if (!i.dataset.r) return; if (e.key === 'Enter') { e.preventDefault(); renommeCase(i, true); } if (e.key === 'Escape') { e.stopPropagation(); i.value = i.dataset.nom; renommeCase(i, false); } };
+$('src').addEventListener('beforeinput', e => { if (/^history/.test(e.inputType)) { e.preventDefault(); pas(e.inputType === 'historyRedo' ? 1 : -1); } });
 $('src').onkeydown = e => {
   if (e.key === ' ' && e.ctrlKey) { e.preventDefault(); propose(true); return; }
+  if (e.ctrlKey && !e.altKey && /^[zy]$/i.test(e.key)) { e.preventDefault(); pas(e.shiftKey || /y/i.test(e.key) ? 1 : -1); return; }
   if (!$('ac').hidden) {
     const n = acL.length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); acI = (acI + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; montreAc(); return; }
@@ -319,7 +404,7 @@ $('src').onkeydown = e => {
     if (e.key === 'Escape') { e.stopPropagation(); frappe = false; fermeAc(); return; }
     if (/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) fermeAc();
   }
-  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); insere = true; insert(e.target, '  '); insere = false; }
+  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); insert(e.target, '  '); }
 };
 $('bas').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { vue = b.dataset.v; dessine(); $('vue').scrollTop = 0; if (vue === 'code') $('src').focus({ preventScroll: true }); else $('bas').querySelector('[aria-selected=true]').focus(); } };
 $('vue').onclick = e => { const b = e.target.closest('[data-l]'); if (b) va(+b.dataset.l, +(b.dataset.c || 0)); };

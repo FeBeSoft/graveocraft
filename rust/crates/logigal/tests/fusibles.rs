@@ -403,7 +403,7 @@ fn un_jed_relu_redonne_la_meme_puce() {
                 continue;
             }
             let un = logigal::jed::jed(&a).unwrap();
-            let relu = logigal::relecture::relit(&un, k % 2 == 0).unwrap_or_else(|e| panic!("{e}\n{t}"));
+            let relu = logigal::relecture::relit(&un, "essai", k % 2 == 0).unwrap_or_else(|e| panic!("{e}\n{t}"));
             let b = analyse(&relu, &mut mem);
             assert!(b.diag.is_empty(), "{:#?}\n{t}\n---\n{relu}", b.diag);
             let deux = logigal::jed::jed(&b).unwrap();
@@ -430,7 +430,7 @@ fn jed_d_un_autre_logiciel() {
                 n += 1;
                 let brut = std::fs::read(&p).unwrap();
                 let t: String = brut.iter().map(|b| *b as char).collect();
-                let relu = match logigal::relecture::relit(&t, true) {
+                let relu = match logigal::relecture::relit(&t, "essai", true) {
                     Ok(r) => r,
                     Err(e) => { println!("{} : {e}", p.display()); continue; }
                 };

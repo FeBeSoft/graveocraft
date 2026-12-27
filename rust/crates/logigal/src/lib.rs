@@ -39,6 +39,10 @@ impl Atelier {
         let (analyse, e) = self.courant.insert((a, e));
         Bilan { analyse, essais, vue: &e.vue }
     }
+    /// Texte où `ancien` s'appelle `nouveau`, ou la raison du refus. L'analyse en cours n'est pas touchée.
+    pub fn renomme(&mut self, texte: &str, ancien: &str, nouveau: &str) -> Result<String, String> {
+        langage::renomme(texte, ancien, nouveau, &mut self.mem)
+    }
     pub fn geste(&mut self, g: Geste) -> simulation::Vue {
         let Some((a, e)) = &mut self.courant else { return Default::default() };
         match g {

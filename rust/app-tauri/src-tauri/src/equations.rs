@@ -42,8 +42,14 @@ pub fn logigal_jed(etat: State<Equations>) -> Result<String, String> {
 
 /// Équations retrouvées dans un .jed.
 #[tauri::command]
-pub fn logigal_relit(jed: &str, langue: &str) -> Result<String, String> {
-    logigal::relecture::relit(jed, langue == "fr")
+pub fn logigal_relit(jed: &str, source: &str, langue: &str) -> Result<String, String> {
+    logigal::relecture::relit(jed, source, langue == "fr")
+}
+
+/// Texte où un signal, un groupe ou une variable a changé de nom.
+#[tauri::command]
+pub fn logigal_renomme(etat: State<Equations>, texte: &str, ancien: &str, nouveau: &str) -> Result<String, String> {
+    etat.0.lock().unwrap_or_else(|e| e.into_inner()).renomme(texte, ancien, nouveau)
 }
 
 /// Montages d'exemple, en français ou en anglais : (titre, texte).

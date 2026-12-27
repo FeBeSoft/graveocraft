@@ -106,7 +106,7 @@ pub enum Attendu {
     Coupee,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Essai {
     pub l: usize,
     pub met: Vec<(usize, bool)>,
@@ -123,7 +123,7 @@ pub enum Mode {
     Registre,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Analyse {
     pub puce: Reference,
     pub signaux: Vec<Signal>,
@@ -1029,6 +1029,88 @@ pub fn analyse(source: &str, mem: &mut Memoire) -> Analyse {
     c.sorties.sort_by_key(|o| std::cmp::Reverse(o.b));
     c.diag.sort_by_key(|d| (d.grave == Gravite::Avis, d.l, d.c));
     Analyse { puce: c.puce, erreurs: c.diag.iter().filter(|d| d.grave == Gravite::Erreur).count(), signaux: c.signaux, groupes: c.groupes, variables: c.variables.into_iter().map(|v| v.0).collect(), sorties: c.sorties, diag: c.diag, mode, horloge, essais }
+}
+
+/* ---------- changement de nom ---------- */
+
+/// Ce que le texte veut dire, sans les noms.
+type Sens = (&'static str, usize, Vec<(u8, bool, bool)>, Vec<(usize, bool, E, [Option<E>; 4])>, Vec<Essai>);
+fn sens(a: Analyse) -> Sens {
+    let e = |k: Option<Commande>| k.map(|k| k.e);
+    (a.puce.nom, a.erreurs, a.signaux.iter().map(|s| (s.b, s.bas, s.sortie)).collect(), a.sorties.into_iter().map(|o| (o.s, o.reg, o.e, [e(o.valide), e(o.horloge), e(o.raz), e(o.rau)])).collect(), a.essais)
+}
+
+/// Remplace un nom partout, sauf dans les remarques. Une plage qui le contient est coupée : E2..E4 devient E2, CS, E4.
+pub fn renomme(texte: &str, ancien: &str, nouveau: &str, mem: &mut Memoire) -> Result<String, String> {
+    let (k, n) = (cle(ancien), cle(nouveau));
+    if ancien == nouveau {
+        return Ok(texte.to_string());
+    }
+    if !matches!(decoupe(nouveau, 0).as_deref(), Ok([j]) if j.t == T::Nom && j.s == nouveau) {
+        let mot = operateur(&n).is_some();
+        return Err(if mot { format!("« {nouveau} » est un mot du langage, il ne peut pas servir de nom.") } else { "Un nom commence par une lettre, puis des lettres, des chiffres ou « _ », sans espace.".into() });
+    }
+    let avant = analyse(texte, mem);
+    if RESERVES.contains(&n.as_str()) {
+        return Err(format!("« {nouveau} » est un mot du langage, il ne peut pas servir de nom."));
+    }
+    if n != k && avant.signaux.iter().map(|s| &s.nom).chain(avant.groupes.iter().map(|g| &g.nom)).chain(&avant.variables).any(|x| cle(x) == n) {
+        return Err(format!("Le nom « {nouveau} » est déjà pris."));
+    }
+
+    let mut lignes = vec![];
+    for (l, t) in texte.split('\n').enumerate() {
+        let Ok(j) = decoupe(t, l) else { return Err(format!("Corrige d'abord la ligne {} : elle contient un signe inconnu.", l + 1)) };
+        let tete = if j.is_empty() { "" } else { debut(&j) };
+        if j.is_empty() || tete == "puce" || est_rang(&j) {
+            lignes.push(t.to_string());
+            continue;
+        }
+        let signe = |i: usize, s: &str| matches!(j.get(i).map(|x| x.t), Some(T::Signe(x)) if x == s);
+        let (mut r, mut fait) = (String::new(), 0);
+        let mut i = !tete.is_empty() as usize;
+        while i < j.len() {
+            let (a, av) = (&j[i], i.wrapping_sub(1));
+            i += 1;
+            // après un point, une commande ; après « = » dans un essai, Z veut dire coupée
+            if a.t != T::Nom || signe(av, ".") || tete == "essai" && signe(av, "=") {
+                continue;
+            }
+            let plage = match (signe(i, ".."), j.get(i + 1).filter(|b| b.t == T::Nom)) {
+                (true, Some(b)) => match (numero(&a.s), numero(&b.s)) {
+                    (Some((x, m)), Some((y, n))) if cle(x) == cle(y) && m.abs_diff(n) < 64 => Some((x, m, n, b.fin)),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let (neuf, fin) = if let Some((x, m, n, fin)) = plage {
+                i += 2;
+                let noms: Vec<String> = (0..=m.abs_diff(n)).map(|d| format!("{x}{}", if m > n { m - d } else { m + d })).collect();
+                let Some(p) = noms.iter().position(|x| cle(x) == k) else { continue };
+                let bout = |l: &[String]| match l { [] => None, [a] => Some(a.clone()), [a, .., b] => Some(format!("{a}..{b}")) };
+                let barre = if signe(av, "/") { ", /" } else { ", " };
+                ([bout(&noms[..p]), Some(nouveau.to_string()), bout(&noms[p + 1..])].into_iter().flatten().collect::<Vec<_>>().join(barre), fin)
+            } else if cle(&a.s) == k {
+                (nouveau.to_string(), a.fin)
+            } else {
+                continue;
+            };
+            r += &t[fait..a.fin - a.s.len()];
+            r += &neuf;
+            fait = fin;
+        }
+        lignes.push(r + &t[fait..]);
+    }
+    let neuf = lignes.join("\n");
+    let apres = analyse(&neuf, mem);
+    if let Some((g, _)) = avant.groupes.iter().zip(&apres.groupes).find(|(g, h)| g.poids != h.poids && g.sig.iter().any(|i| cle(&avant.signaux[*i].nom) == k)) {
+        if sens(avant.clone()) != sens(apres) {
+            return Err(format!("Le groupe « {} » tire ses valeurs des numéros de ses noms : garde le même début et le même numéro.", g.nom));
+        }
+    } else if sens(avant) != sens(apres) {
+        return Err("Ce nom changerait le sens du texte, choisis-en un autre.".into());
+    }
+    Ok(neuf)
 }
 
 /// Mode de la puce, broches interdites, réduction et place disponible.

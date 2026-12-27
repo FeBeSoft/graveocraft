@@ -83,6 +83,12 @@
 
 #gal .status { overflow:hidden; } #gal #lg-jl { overflow:hidden; text-overflow:ellipsis; }
 #gal .gmenu { position:fixed; z-index:9; min-width:230px; padding:5px; border-radius:9px; border:1px solid var(--line2); background:var(--panel2); box-shadow:var(--shadow); } #gal .gmenu button { display:block; width:100%; text-align:left; padding:8px 10px; border-radius:6px; } #gal .gmenu button:hover { background:var(--hover); } #gal .gmenu button:disabled { opacity:.5; background:none; }
+#gal .ren { width:300px; padding:11px 12px 10px; } #gal .ren label { display:block; margin-bottom:7px; font-weight:600; } #gal .ren .row { display:flex; gap:7px; padding:0; margin:0; }
+#gal .ren input, #gal .noms input { flex:1; height:30px; border-radius:7px; border:1px solid var(--line2); background:var(--field); color:var(--ink); font:13px var(--mono); padding:0 9px; } #gal .ren input:focus, #gal .noms input:focus { outline:0; border-color:var(--acc); }
+#gal .ren button.prim { width:auto; flex:none; height:30px; padding:0 12px; text-align:center; } #gal .ren button.prim:hover { background:var(--acc); } #gal .ren small { display:block; margin-top:7px; min-height:17px; color:var(--muted); font-size:12px; }
+#gal input.mal { border-color:var(--err) !important; } #gal .ren small.mal, #gal .noms small { color:var(--err); }
+#gal .ren-la { background:var(--accbg); outline:1px solid var(--acc); border-radius:2px; }
+#gal .noms td, #gal .noms th { text-align:left; } #gal .noms td { padding:4px 9px; font:12.5px Inter, system-ui, sans-serif; color:var(--ink2); } #gal .noms td:first-child { width:220px; } #gal .noms input { width:100%; } #gal .noms input.so { color:var(--ok); } #gal .noms small { display:block; white-space:normal; padding-top:3px; } #gal .noms .mono { font-family:var(--mono); white-space:normal; }
 #gal .ac { position:fixed; z-index:8; width:340px; max-height:236px; overflow:auto; padding:4px; border-radius:8px; border:1px solid var(--line2); background:var(--panel2); box-shadow:var(--shadow); }
 #gal .ac div { display:flex; gap:10px; align-items:baseline; padding:4px 8px; border-radius:5px; cursor:pointer; font:12.5px/19px var(--mono); white-space:nowrap; } #gal .ac div[aria-selected=true] { background:var(--accbg); } #gal .ac div:hover { background:var(--hover); }
 #gal .ac b { font-weight:600; flex:none; } #gal .ac u { text-decoration:none; color:var(--acc); } #gal .ac span { margin-left:auto; overflow:hidden; text-overflow:ellipsis; color:var(--muted); font:12px Inter, system-ui, sans-serif; }
