@@ -1,6 +1,6 @@
 [package]
 name = "top853-core"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 description = "Protocole du programmateur TOP853 (relevé sur TopWin6) - transport port COM, moteur 24Cxx"
 license = "GPL-3.0-or-later"
