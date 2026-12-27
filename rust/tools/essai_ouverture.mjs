@@ -9,10 +9,11 @@ assert(i > 0, 'fenêtre de fichier absente');
 function monde(lire) {
   const els = {}, ecoute = {}, mins = new Map(), m = { log: [], jauge: [] }; let n = 0;
   const $ = id => els[id] ??= { style: {}, textContent: '', className: '', c: new Set(), get classList() { const c = this.c; return { contains: x => c.has(x), add: x => c.add(x), toggle: (x, v) => { v ? c.add(x) : c.delete(x); }, remove: (...x) => x.forEach(k => c.delete(k)) }; } };
-  const invoke = async cmd => lire((path, done) => ecoute[cmd === 'open_file' ? 'gc-open' : 'gc-save']({ payload: { path, done } }), m);
+  const S = m.S = { settings: { openDir: '' } }; m.sauve = 0;
+  const invoke = async (cmd, args) => (m.args = args, lire)((path, done) => ecoute[cmd === 'open_file' ? 'gc-open' : 'gc-save']({ payload: { path, done } }), m);
   m.fermer = () => $('wSave').c.delete('open');
-  const f = new Function('$', 'invoke', 'listen', 'openWnd', 'closeWnd', 'log', 'tr', 'OPEN_FILTERS', 'SAVE_LABELS', 'setInterval', 'clearInterval', 'stepSpans', code + '\nreturn { openWith, saveOut };')(
-    $, invoke, (k, g) => { ecoute[k] = g; }, id => $(id).c.add('open'), id => $(id).c.delete('open'), (k, t) => m.log.push([k, t]), x => x, [], {}, (g, ms) => { mins.set(++n, { g, ms, reste: ms }); return n; }, k => mins.delete(k), l => l.map(([s, t]) => `<span>${{ done: '✓', fail: '✕', now: '●' }[s] || '○'} ${t}</span>`).join(''));
+  const f = new Function('$', 'invoke', 'listen', 'openWnd', 'closeWnd', 'log', 'tr', 'OPEN_FILTERS', 'SAVE_LABELS', 'setInterval', 'clearInterval', 'stepSpans', 'S', 'saveSettings', code + '\nreturn { openWith, saveOut };')(
+    $, invoke, (k, g) => { ecoute[k] = g; }, id => $(id).c.add('open'), id => $(id).c.delete('open'), (k, t) => m.log.push([k, t]), x => x, [], {}, (g, ms) => { mins.set(++n, { g, ms, reste: ms }); return n; }, k => mins.delete(k), l => l.map(([s, t]) => `<span>${{ done: '✓', fail: '✕', now: '●' }[s] || '○'} ${t}</span>`).join(''), S, () => m.sauve++);
   Object.assign(m, f); m.t = id => $(id).textContent; m.ouverte = () => $('wSave').c.has('open'); m.minuteries = () => mins.size; m.attente = () => $('wSave').c.has('prep'); m.coches = () => ($('savSteps').innerHTML || '').replace(/<[^>]+>/g, '');
   m.avance = duree => { for (let t = 0; t < duree; t += 20) { for (const [k, x] of [...mins]) if (mins.has(k) && (x.reste -= 20) <= 0) { x.reste = x.ms; x.g(); } if (m.ouverte()) m.jauge.push(parseInt(m.t('savPct'))); } };
   return m;
@@ -43,6 +44,11 @@ const essais = {
     for (const f of [m => m.openWith('t', () => {}), m => m.saveOut('save_file', { bytes: [1] })]) {
       let vu; const m = monde(async (pas, m) => { vu = [m.ouverte(), m.t('savState'), m.t('savPct'), m.attente(), m.coches().startsWith('● Choix')]; await lu(pas); return F; }); await f(m); assert.deepEqual(vu, [true, 'Choix du fichier…', '', true, true]);
     }
+  },
+  async 'dernier dossier repris à l’ouverture suivante, gardé si on annule'() {
+    const F2 = { name: 'b.bin', path: 'D:\\roms\\msx\\b.bin', bytes: [1] }; let rep = F2; const m = monde(async () => rep);
+    await m.openWith('t', () => {}); assert.equal(m.args.dir, null); assert.equal(m.S.settings.openDir, 'D:\\roms\\msx\\'); assert.equal(m.sauve, 1);
+    rep = null; await m.openWith('t', () => {}); assert.equal(m.args.dir, 'D:\\roms\\msx\\'); assert.equal(m.S.settings.openDir, 'D:\\roms\\msx\\'); assert.equal(m.sauve, 1);
   },
   async 'choix annulé : aucune fenêtre'() { const m = monde(async () => null); assert.equal(await m.openWith('t', () => assert.fail()), null); assert.equal(await m.saveOut('save_file', { bytes: [] }), null); m.avance(2000); assert(!m.ouverte()); },
   async 'fermée pendant la jauge : elle ne revient pas'() { const m = monde(lu); await m.openWith('t', () => {}); m.avance(200); m.fermer(); m.avance(3000); assert(!m.ouverte()); assert.equal(m.minuteries(), 0); },

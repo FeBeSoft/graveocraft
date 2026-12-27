@@ -248,6 +248,8 @@
   "Fine bande à côté des pages : gris vide, violet zéros, bleu → rouge du plus régulier au plus aléatoire.": "Thin strip next to the pages: grey empty, violet zeros, blue → red from most regular to most random.",
   "Ouvrir les datasheets PDF dans GravéoCraft": "Open PDF datasheets inside GravéoCraft",
   "Sinon avec le lecteur PDF de Windows. Les pages web s'ouvrent toujours dans le navigateur.": "Otherwise with the Windows PDF viewer. Web pages always open in the browser.",
+  "Levier en haut": "Lever at the top",
+  "Retourne le dessin d'un demi-tour. Sans la coche, le levier est en bas, comme sur le TOP853 posé devant soi, prise USB au fond.": "Turns the drawing half a turn. When unticked, the lever is at the bottom, as on the TOP853 in front of you with its USB socket at the back.",
   "Numéros des broches du ZIF": "ZIF pin numbers",
   "Couleur des broches selon leur fonction": "Pin colours by function",
   "Blanc adresse, bleu masse, rouge alim, vert bus/données, jaune NC, violet contrôle.": "White address, blue ground, red power, green bus/data, yellow NC, violet control.",
@@ -382,6 +384,9 @@
   "Lecture": "Reading",
   "Lecture…": "Reading…",
   "Lecture terminée": "Read complete",
+  "Lecture non fiable": "Unreliable read",
+  "Contrôle non fiable": "Unreliable check",
+  "Vérification non fiable": "Unreliable verification",
   "Contrôle vierge": "Blank check",
   "Contrôle vierge…": "Blank check…",
   "Vérification…": "Verifying…",
@@ -798,6 +803,7 @@
   "Programmateur universel USB · support ZIF 40 broches": "USB universal programmer · 40-pin ZIF socket",
   "EEPROM série I²C 64 Kbit (8K × 8), adresse sur 2 octets, broche 7 = WP.": "64 Kbit I²C serial EEPROM (8K × 8), 2-byte address, pin 7 = WP.",
   "EEPROM série I²C 64 Kbit (8K × 8), pages de 64 octets, adresse sur 2 octets. Lue par TopWin6 comme une 24C64.": "64 Kbit I²C serial EEPROM (8K × 8), 64-byte pages, 2-byte address. Read by TopWin6 as a 24C64.",
+  "EPROM 512 Kbit (64K × 8), effaçable aux UV (fenêtre) ou OTP. Programmation sous VPP 12,75 V, appliqué sur la broche 22 (/OE).": "512 Kbit EPROM (64K × 8), UV erasable (window) or OTP. Programmed with VPP at 12.75 V, applied to pin 22 (/OE).",
   "EPROM 256 Kbit (32K × 8), effaçable aux UV (fenêtre) ou OTP. Programmation sous VPP 12,5 V (ou 21 V pour les anciennes, voir la référence).": "256 Kbit EPROM (32K × 8), UV-erasable (window) or OTP. Programmed with VPP at 12.5 V (or 21 V for old ones, see the reference).",
   "Brochage du mode « registered » ; à vérifier sur la datasheet.": "Pinout of the « registered » mode; to be checked in the datasheet.",
   "Brochage « standard » : certaines versions SOIC sont tournées.": "« Standard » pinout: some SOIC versions are rotated.",
@@ -1418,6 +1424,10 @@
   "adresse 0x{0} hors de la puce": "address 0x{0} outside the chip",
   "l'octet 0x{0} ne se programme pas (lu {1}, attendu {2})": "byte 0x{0} cannot be programmed (read {1}, expected {2})",
   "l'octet 0x{0} ne se programme pas (lu {1}, attendu {2}) après {3} essais": "byte 0x{0} cannot be programmed (read {1}, expected {2}) after {3} attempts",
+  "{0} : nettoie les broches, replace la puce et recommence": "{0}: clean the pins, reseat the chip and try again",
+  "Lecture non fiable : {0}": "Unreliable read: {0}",
+  "Contrôle non fiable : {0}": "Unreliable check: {0}",
+  "Vérification non fiable : {0}": "Unreliable verification: {0}",
   "Attention, {0} : la lecture peut être fausse": "Warning, {0}: the reading may be wrong",
   "{0} : opération arrêtée, nettoie les broches et replace la puce": "{0}: operation stopped, clean the pins and reseat the chip",
   "impulsion envoyée, mais la relecture a échoué, recommence ({0})": "pulse sent, but reading back failed, try again ({0})",
@@ -1660,7 +1670,7 @@
   ],
   "barre": [
    "Toolbar",
-   "<table><tr><td>Open [[Ctrl O]]</td><td>Loads a .bin, Intel .hex or .jed file (JEDEC, for GALs) into the buffer, at the chip size. Also opens .gci images and .gcp projects.</td></tr><tr><td>Save [[Ctrl S]]</td><td>Rewrites the opened file. The small arrow on the right: save as (.bin, .hex, or .jed for a GAL), GravéoCraft image (.gci: chip, programmer, bookmarks and data in one file), project (.gcp).</td></tr><tr><td>Compare</td><td>Compares the buffer with a file, in a window.</td></tr><tr><td>Identify [[F2]]</td><td>Looks for the inserted chip (I²C EEPROM for now).</td></tr><tr><td>Read [[F5]]</td><td>Chip → buffer, shown live.</td></tr><tr><td>Blank? [[F6]]</td><td>Checks that the chip holds only FF.</td></tr><tr><td>Erase [[F7]]</td><td>Writes FF everywhere (EEPROM); an EPROM is erased with UV light, except the W27C512, erased by the programmer.</td></tr><tr><td>Program [[F8]]</td><td>Buffer → chip, then verification if the option is on.</td></tr><tr><td>Verify [[F9]]</td><td>Reads the chip back and compares it with the buffer.</td></tr><tr><td>Auto [[F10]]</td><td>Program then verify.</td></tr><tr><td>Fill, Go to [[Ctrl G]], Find [[Ctrl F]]</td><td>Buffer tools. Find accepts bytes (DE AD), a C array or quoted text.</td></tr></table><p>Greyed buttons are not available: programmer not connected, or operation not supported yet for this chip.</p>"
+   "<table><tr><td>Open [[Ctrl O]]</td><td>Loads a .bin, Intel .hex or .jed file (JEDEC, for GALs) into the buffer, at the chip size. Also opens .gci images and .gcp projects.</td></tr><tr><td>Save [[Ctrl S]]</td><td>Rewrites the opened file. The small arrow on the right: save as (.bin, .hex, or .jed for a GAL), GravéoCraft image (.gci: chip, programmer, bookmarks and data in one file), project (.gcp).</td></tr><tr><td>Compare</td><td>Compares the buffer with a file, in a window.</td></tr><tr><td>Identify [[F2]]</td><td>Looks for the inserted chip (I²C EEPROM for now).</td></tr><tr><td>Read [[F5]]</td><td>Chip → buffer, shown live.</td></tr><tr><td>Blank? [[F6]]</td><td>Checks that the chip holds only FF.</td></tr><tr><td>Erase [[F7]]</td><td>Writes FF everywhere (EEPROM); an EPROM is erased with UV light, except the W27C512, erased by the programmer. The buffer does not change.</td></tr><tr><td>Program [[F8]]</td><td>Buffer → chip, then verification if the option is on.</td></tr><tr><td>Verify [[F9]]</td><td>Reads the chip back and compares it with the buffer.</td></tr><tr><td>Auto [[F10]]</td><td>Program then verify.</td></tr><tr><td>Fill, Go to [[Ctrl G]], Find [[Ctrl F]]</td><td>Buffer tools. Find accepts bytes (DE AD), a C array or quoted text.</td></tr></table><p>Greyed buttons are not available: programmer not connected, or operation not supported yet for this chip.</p>"
   ],
   "operations": [
    "Current operation",

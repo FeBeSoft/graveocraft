@@ -34,6 +34,17 @@
    "datasheet": "https://dtsheet.com/doc/168825/winbond-w27c512-70"
   },
   {
+   "match": "27C?512(?!\\d)",
+   "title": "27C512",
+   "description": "EPROM 512 Kbit (64K × 8), effaçable aux UV (fenêtre) ou OTP. Programmation sous VPP 12,75 V, appliqué sur la broche 22 (/OE).",
+   "equivalents": [
+    "M27C512",
+    "AT27C512R",
+    "MX27C512"
+   ],
+   "datasheet": "https://www.digikey.at/htmldatasheets/production/8771/0/0/1/m27c512.html"
+  },
+  {
    "match": "27C?256(?!\\d)",
    "title": "27C256",
    "description": "EPROM 256 Kbit (32K × 8), effaçable aux UV (fenêtre) ou OTP. Programmation sous VPP 12,5 V (ou 21 V pour les anciennes, voir la référence).",
