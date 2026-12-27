@@ -8,12 +8,12 @@ assert(i > 0, 'fenêtre de fichier absente');
 /** Fausse page : `lire` joue la commande demandée ; `avance` fait passer le temps (ms). */
 function monde(lire) {
   const els = {}, ecoute = {}, mins = new Map(), m = { log: [], jauge: [] }; let n = 0;
-  const $ = id => els[id] ??= { style: {}, textContent: '', className: '', c: new Set(), get classList() { const c = this.c; return { contains: x => c.has(x), add: x => c.add(x), remove: (...x) => x.forEach(k => c.delete(k)) }; } };
+  const $ = id => els[id] ??= { style: {}, textContent: '', className: '', c: new Set(), get classList() { const c = this.c; return { contains: x => c.has(x), add: x => c.add(x), toggle: (x, v) => { v ? c.add(x) : c.delete(x); }, remove: (...x) => x.forEach(k => c.delete(k)) }; } };
   const invoke = async cmd => lire((path, done) => ecoute[cmd === 'open_file' ? 'gc-open' : 'gc-save']({ payload: { path, done } }), m);
   m.fermer = () => $('wSave').c.delete('open');
-  const f = new Function('$', 'invoke', 'listen', 'openWnd', 'closeWnd', 'log', 'tr', 'OPEN_FILTERS', 'SAVE_LABELS', 'setInterval', 'clearInterval', code + '\nreturn { openWith, saveOut };')(
-    $, invoke, (k, g) => { ecoute[k] = g; }, id => $(id).c.add('open'), id => $(id).c.delete('open'), (k, t) => m.log.push([k, t]), x => x, [], {}, (g, ms) => { mins.set(++n, { g, ms, reste: ms }); return n; }, k => mins.delete(k));
-  Object.assign(m, f); m.t = id => $(id).textContent; m.ouverte = () => $('wSave').c.has('open'); m.minuteries = () => mins.size;
+  const f = new Function('$', 'invoke', 'listen', 'openWnd', 'closeWnd', 'log', 'tr', 'OPEN_FILTERS', 'SAVE_LABELS', 'setInterval', 'clearInterval', 'stepSpans', code + '\nreturn { openWith, saveOut };')(
+    $, invoke, (k, g) => { ecoute[k] = g; }, id => $(id).c.add('open'), id => $(id).c.delete('open'), (k, t) => m.log.push([k, t]), x => x, [], {}, (g, ms) => { mins.set(++n, { g, ms, reste: ms }); return n; }, k => mins.delete(k), l => l.map(([s, t]) => `<span>${{ done: '✓', fail: '✕', now: '●' }[s] || '○'} ${t}</span>`).join(''));
+  Object.assign(m, f); m.t = id => $(id).textContent; m.ouverte = () => $('wSave').c.has('open'); m.minuteries = () => mins.size; m.attente = () => $('wSave').c.has('prep'); m.coches = () => ($('savSteps').innerHTML || '').replace(/<[^>]+>/g, '');
   m.avance = duree => { for (let t = 0; t < duree; t += 20) { for (const [k, x] of [...mins]) if (mins.has(k) && (x.reste -= 20) <= 0) { x.reste = x.ms; x.g(); } if (m.ouverte()) m.jauge.push(parseInt(m.t('savPct'))); } };
   return m;
 }
@@ -22,8 +22,9 @@ const lu = async pas => { pas(F.path, 0); pas(F.path, 0.5); pas(F.path, 1); retu
 /** La jauge a avancé par petits pas de 0 à 100, puis la fenêtre s'est fermée seule après 5 s. */
 function finit(m, titre, fin) {
   assert(m.ouverte()); assert.equal(m.t('savTitle'), titre); assert.equal(m.t('savPct'), '0%'); assert.notEqual(m.t('savState'), fin);
-  m.avance(600); assert(m.jauge.at(-1) > 30 && m.jauge.at(-1) < 70, 'à mi-temps : ' + m.jauge.at(-1)); assert.notEqual(m.t('savState'), fin);
-  m.avance(700); assert.equal(m.t('savPct'), '100%'); assert.equal(m.t('savState'), fin); assert.equal(m.t('savClose'), 'Fermer (5 s)');
+  assert(!m.attente()); assert.match(m.coches(), /● (Lecture|Écriture)/);
+  m.avance(300); assert(m.jauge.at(-1) > 30 && m.jauge.at(-1) < 70, 'à mi-temps : ' + m.jauge.at(-1)); assert.notEqual(m.t('savState'), fin);
+  m.avance(400); assert.equal(m.t('savPct'), '100%'); assert(!/[●○]/.test(m.coches())); assert.equal(m.t('savState'), fin); assert.equal(m.t('savClose'), 'Fermer (5 s)');
   assert(m.jauge.every((v, k) => !k || (v >= m.jauge[k - 1] && v - m.jauge[k - 1] <= 5)), 'la jauge saute');
   m.avance(4000); assert(m.ouverte()); assert.equal(m.t('savClose'), 'Fermer (1 s)'); m.avance(1100); assert(!m.ouverte()); assert.equal(m.minuteries(), 0);
 }
@@ -38,9 +39,9 @@ const essais = {
     const m = monde(async (pas, m) => { pas(F.path, 0); assert(m.ouverte()); m.avance(3000); assert.equal(m.t('savPct'), '0%'); pas(F.path, 0.5); m.avance(3000); assert.equal(m.t('savPct'), '50%'); pas(F.path, 1); return F; });
     await m.openWith('t', () => {}); m.avance(1000); assert.equal(m.t('savState'), 'Fichier ouvert');
   },
-  async 'fenêtre déjà là pendant le choix du fichier'() {
+  async 'pendant le choix du fichier : jauge animée, pas de 0 %, étape en cours'() {
     for (const f of [m => m.openWith('t', () => {}), m => m.saveOut('save_file', { bytes: [1] })]) {
-      let vu; const m = monde(async (pas, m) => { vu = [m.ouverte(), m.t('savState'), m.t('savPct')]; await lu(pas); return F; }); await f(m); assert.deepEqual(vu, [true, 'Choix du fichier…', '0%']);
+      let vu; const m = monde(async (pas, m) => { vu = [m.ouverte(), m.t('savState'), m.t('savPct'), m.attente(), m.coches().startsWith('● Choix')]; await lu(pas); return F; }); await f(m); assert.deepEqual(vu, [true, 'Choix du fichier…', '', true, true]);
     }
   },
   async 'choix annulé : aucune fenêtre'() { const m = monde(async () => null); assert.equal(await m.openWith('t', () => assert.fail()), null); assert.equal(await m.saveOut('save_file', { bytes: [] }), null); m.avance(2000); assert(!m.ouverte()); },

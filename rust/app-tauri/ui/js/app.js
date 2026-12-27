@@ -868,37 +868,47 @@ $('cmpL').onscroll = () => { $('cmpR').scrollTop = $('cmpL').scrollTop; }; $('cm
 $('cmpFix').onclick = () => { closeWnd('wCmp'); runProgram({ addrs: S.cmp.diffs.slice(), label: 'Reprogrammation' }); };
 
 /* ===================== fenêtre de progression ===================== */
-const job = { t0: 0, timer: null, steps: [], kind: 'idle', label: '', g: 0, end: null };
+const job = { t0: 0, timer: null, steps: [], kind: 'idle', label: '', g: 0, end: null, ready: true, prep: '' };   // ready : premier bloc reçu ; prep : 'now', 'done' ou 'fail'
 /** Fenêtre de progression et rappel dans la barre du bas. */
 function jobSet(kind, state, meta = '', f = null) {
   job.kind = kind; job.state = state; job.meta = meta;
   const run = kind === 'run', dot = 'dot' + (kind === 'ok' ? ' on' : kind === 'bad' ? ' bad' : '');
   $('wJob').classList.remove('idle', 'run', 'ok', 'bad'); $('wJob').classList.add(kind);
+  const prep = run && job.prep === 'now'; $('wJob').classList.toggle('prep', prep);   // jauge animée tant que rien n'est mesurable
   $('jobDot').className = $('sbJobDot').className = dot;
   $('jobState').textContent = $('sbJobState').textContent = state; $('sbJobMeta').textContent = meta;
   $('jobMeta').textContent = run ? meta.replace(/^\d+ % · /, '') : meta;   // le pourcentage est déjà affiché en grand
   if (!run) $('jobPct').textContent = '';
   $('jobChip').textContent = S.chip?.name || '';
-  if (f != null) { $('jobBar').style.width = Math.round(f * 100) + '%'; if (run) $('jobPct').textContent = Math.round(f * 100) + ' %'; }
+  if (f != null) { $('jobBar').style.width = Math.round(f * 100) + '%'; if (run) $('jobPct').textContent = prep ? '' : Math.round(f * 100) + ' %'; }
   $('jobCancel').style.display = run ? '' : 'none'; $('jobClose').style.display = run ? 'none' : '';
   $('sbJob').style.display = kind === 'idle' ? 'none' : '';
   if (run && !job.liveAct) $('jobAct').style.display = 'none';
 }
 function jobAction(label, cls, fn) { const b = $('jobAct'); b.style.display = label ? '' : 'none'; b.className = 'act ' + (cls || ''); b.innerHTML = label ? `<svg class="ico" style="width:13px"><use href="#i-ext"/></svg>${esc(label)}` : ''; b.onclick = fn; }
-function jobSteps(list) { job.steps = list; const k = list.findIndex(x => x[0] === 'now');
-  $('jobSteps').innerHTML = (k >= 0 ? `<span class="cur">Étape ${k + 1}/${list.length} : ${esc(list[k][1])}</span>` : '') + list.map(([s, l]) => `<span class="${s}">${s === 'done' ? '✓' : s === 'fail' ? '✕' : s === 'now' ? '●' : '○'} ${esc(l)}</span>`).join(''); }
+const stepSpans = list => list.map(([s, l]) => `<span class="${s}">${s === 'done' ? '✓' : s === 'fail' ? '✕' : s === 'now' ? '●' : '○'} ${esc(l)}</span>`).join('');
+/** `list` : étapes de l'opération ; la préparation du programmateur (tensions, contacts) s'affiche devant, cochée au premier bloc. */
+function jobSteps(list) {
+  job.steps = list;
+  if (job.prep === 'now' && list.some(x => x[0] === 'done')) job.prep = 'done';
+  if (list.length) list = [[job.prep, 'Préparation'], ...(job.prep === 'done' ? list : list.map(x => ['', x[1]]))];
+  const k = list.findIndex(x => x[0] === 'now');
+  $('jobSteps').innerHTML = (k >= 0 ? `<span class="cur">Étape ${k + 1}/${list.length} : ${esc(list[k][1])}</span>` : '') + stepSpans(list);
+}
 function stepUpdate(i, s) { if (job.steps[i]) { job.steps[i][0] = s; jobSteps(job.steps); } }
 let progFn = null, dataFn = null;
 function jobProgress(label, lo = 0, hi = 1) {
-  job.label = label; job.g = lo; job.end = null; jobTick();
-  progFn = f => { const now = performance.now(), el = now - job.t0; job.g = lo + (hi - lo) * f;
+  job.label = label; job.g = lo; job.end = null; job.ready = false; jobTick();
+  progFn = f => { if (f > 0 && !job.ready) { job.ready = true; if (job.prep === 'now') { job.prep = 'done'; jobSteps(job.steps); } }
+    const now = performance.now(), el = now - job.t0; job.g = lo + (hi - lo) * f;
     job.end = job.g > 0.03 ? now + el / job.g - el : null; jobTick(); };
 }
 /** Rafraîchi à chaque bloc et 4 fois par seconde : le temps avance même entre deux blocs. */
 function jobTick() {
   if (!S.busy || !job.label) return;
   const now = performance.now(), left = job.end == null ? null : Math.max(0, (job.end - now) / 1000);
-  jobSet('run', job.label + '…', `${Math.round(job.g * 100)} % · ${((now - job.t0) / 1000).toFixed(0)} s${left != null ? ' · reste ≈ ' + left.toFixed(0) + ' s' : ''}`, job.g);
+  const prep = job.prep === 'now';
+  jobSet('run', prep ? 'Préparation…' : job.label + '…', `${prep ? '' : Math.round(job.g * 100) + ' % · '}${((now - job.t0) / 1000).toFixed(0)} s${!prep && !job.ready ? ` · ${tr('préparation')}` : ''}${left != null ? ' · reste ≈ ' + left.toFixed(0) + ' s' : ''}`, job.g);
 }
 listen('gc-progress', e => progFn && progFn(e.payload));
 listen('gc-data', e => dataFn && dataFn(e.payload.offset, e.payload.bytes));
@@ -908,7 +918,7 @@ $('sbJob').onclick = () => openWnd('wJob');
 
 /* ===================== fenêtre d'ouverture et d'enregistrement ===================== */
 const FILE_CLOSE = 5;   // secondes avant la fermeture automatique
-const FILE_GAUGE = 1200, FILE_TICK = 40;   // ms : durée minimale de la jauge, pour qu'on la voie avancer même sur un petit fichier
+const FILE_GAUGE = 600, FILE_TICK = 20;   // ms : durée minimale de la jauge, pour qu'on la voie avancer même sur un petit fichier
 const sav = { on: '', timer: null, left: 0, anim: null, shown: 0, goal: 0, end: null };   // on : 'open' ou 'save' pendant l'opération
 function fileShow(kind, state, path) {
   const w = $('wSave');
@@ -925,16 +935,22 @@ function fileCount() {
   $('savClose').textContent = `Fermer (${sav.left--} s)`;
 }
 function fileStart(what) {
-  fileStop(); closeWnd('wSave'); $('savClose').textContent = 'Fermer'; sav.on = what; sav.goal = 0; fileBar(0);
+  fileStop(); closeWnd('wSave'); $('savClose').textContent = 'Fermer'; sav.on = sav.what = what; sav.pick = sav.bad = false; sav.now = 1; sav.goal = 0; fileBar(0);
   $('savTitle').textContent = what === 'open' ? 'Ouverture' : 'Enregistrement';
 }
+/** Étapes cochées sous la jauge ; pendant le choix, la jauge est animée et sans pourcentage : rien n'est encore à mesurer. */
+function fileSteps(now) {
+  const list = [['', 'Choix du fichier'], ['', sav.what === 'open' ? 'Lecture du fichier' : 'Écriture du fichier']].slice(sav.pick ? 0 : 1), k = list.length - 2 + now;
+  $('savSteps').innerHTML = stepSpans(list.map(([, l], i) => [i < k ? 'done' : i > k ? '' : sav.bad ? 'fail' : 'now', l]));
+  $('wSave').classList.toggle('prep', !now && !sav.bad); if (!now) $('savPct').textContent = '';
+}
 /** Montre la fenêtre derrière le choix du fichier : Windows met plus d'une demi-seconde à rendre la main après « Ouvrir ». */
-const filePick = () => fileShow('run', 'Choix du fichier…', '');
+const filePick = () => { fileShow('run', 'Choix du fichier…', ''); sav.pick = true; fileSteps(sav.now = 0); };
 /** Montre la fenêtre dès le début du travail ; la jauge rejoint `f` pas à pas, sans jamais le dépasser. */
 function fileRun(path, f) {
   sav.goal = Math.max(sav.goal, f);
   if (sav.anim) return;
-  fileShow('run', sav.on === 'open' ? 'Ouverture…' : 'Enregistrement…', path);
+  fileShow('run', sav.on === 'open' ? 'Ouverture…' : 'Enregistrement…', path); fileSteps(sav.now = 1); fileBar(sav.shown);
   sav.anim = setInterval(() => {
     if (!$('wSave').classList.contains('open')) { sav.end = null; return clearInterval(sav.anim); }   // fermée à la main : elle ne revient pas
     fileBar(Math.min(sav.goal, sav.shown + FILE_TICK / FILE_GAUGE));
@@ -944,9 +960,9 @@ function fileRun(path, f) {
 /** Travail fini : la jauge va au bout, puis le compte à rebours commence. */
 function fileDone(state, path, size) {
   fileRun(path, 1); sav.on = '';
-  sav.end = () => { fileShow('ok', state, `${path} · ${size.toLocaleString('fr-FR')} octets`); sav.left = FILE_CLOSE; fileCount(); sav.timer = setInterval(fileCount, 1000); };
+  sav.end = () => { fileSteps(2); fileShow('ok', state, `${path} · ${size.toLocaleString('fr-FR')} octets`); sav.left = FILE_CLOSE; fileCount(); sav.timer = setInterval(fileCount, 1000); };
 }
-function fileFail(state, e) { fileStop(); sav.on = ''; fileShow('bad', state, String(e?.message || e)); fileBar(0); }   // reste ouverte
+function fileFail(state, e) { fileStop(); sav.on = ''; sav.bad = true; fileShow('bad', state, String(e?.message || e)); fileSteps(sav.now); fileBar(0); }   // reste ouverte
 listen('gc-save', e => sav.on === 'save' && fileRun(e.payload.path, e.payload.done));
 listen('gc-open', e => sav.on === 'open' && fileRun(e.payload.path, e.payload.done));
 /** Enregistre par `save_file` (choix du fichier) ou `write_file` (chemin connu) ; rend le chemin, ou null si annulé. */
@@ -983,11 +999,11 @@ function updateButtons() {
 async function run(label, steps, fn) {
   if (S.busy) return false;
   if (!(await leaveEdit())) return false;
-  S.busy = true; updateButtons(); job.t0 = performance.now(); jobSteps(steps); job.label = label; job.g = 0; job.end = null; jobSet('run', label + '…', '', 0);
+  S.busy = true; updateButtons(); job.t0 = performance.now(); job.prep = 'now'; jobSteps(steps); job.label = label; job.g = 0; job.end = null; jobSet('run', 'Préparation…', '', 0);
   $('jobCancel').disabled = false; openWnd('wJob'); job.timer = setInterval(jobTick, 250);
   let ok = true;
   try { await fn(); }
-  catch (e) { ok = false; const m = String(e?.message || e); if (m === 'opération annulée') jobSet('bad', 'Opération annulée', label); else jobSet('bad', label + ' : échec', m.slice(0, 300)); jobAction('Journal', 'bad', () => openWnd('wLog')); log('err', `${label} : ${m}`); job.steps.forEach((s, i) => s[0] === 'now' && stepUpdate(i, 'fail')); }
+  catch (e) { ok = false; const m = String(e?.message || e); if (m === 'opération annulée') jobSet('bad', 'Opération annulée', label); else jobSet('bad', label + ' : échec', m.slice(0, 300)); jobAction('Journal', 'bad', () => openWnd('wLog')); log('err', `${label} : ${m}`); if (job.prep === 'now') { job.prep = 'fail'; jobSteps(job.steps); } else job.steps.forEach((s, i) => s[0] === 'now' && stepUpdate(i, 'fail')); }
   finally { clearInterval(job.timer); job.label = ''; S.busy = false; progFn = null; dataFn = null; S.live = null; updateButtons(); renderAll();
     if (job.kind === 'ok' && (A().jobClose || SER.on)) closeWnd('wJob'); }
   return ok;

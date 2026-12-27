@@ -81,6 +81,8 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 /* reflet qui passe sur la jauge : l'appli vit même entre deux blocs */
 .job.run .bar { position:relative; }
 .job.run .bar::after { content:""; position:absolute; inset:0; width:30%; background:linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); animation:jobshine 1.4s linear infinite; }
+/* préparation ou choix du fichier : rien à mesurer, un segment orange va et vient */
+.job.prep .bar::after { border-radius:99px; background:linear-gradient(90deg, var(--acc), #FF8A00); }
 @keyframes jobshine { from { transform:translateX(-100%); } to { transform:translateX(340%); } }
 .sbjob { color:var(--muted); font-size:11.5px; padding:0 8px; height:20px; border-radius:5px; }
 .sbjob:hover { background:var(--hover); }
