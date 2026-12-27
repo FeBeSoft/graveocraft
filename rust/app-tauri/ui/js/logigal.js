@@ -88,7 +88,7 @@ function dessine() {
   $('nom').textContent = R.puce.nom; $('couleur').className = 'badge ' + CB[e]; $('couleur').innerHTML = `<i class="dot ${e}"></i>${MOT[e]}`;
   $('etat').className = 'badge ' + (R.erreurs ? 'err' : faux ? 'warn' : pret ? 'ok' : ''); $('etat').textContent = R.erreurs ? nb(R.erreurs, 'erreur') : faux ? ESSAIS_RATES(faux) : pret ? 'Équations bonnes' : 'Vide';
   $('mode').textContent = R.mode === 'unique' || !R.sorties.length ? nb(R.sorties.length, 'sortie') : `${nb(R.sorties.length, 'sortie')}, mode ${R.mode} choisi tout seul`;
-  $('jed').disabled = !pret || !P().jed; $('envoi').disabled = !pret || e !== 'vert' || G.occupe(); $('analyse').disabled = !analysable() || G.occupe(); $('horl').disabled = !R.horloge || R.erreurs > 0; $('zero').disabled = R.erreurs > 0;
+  $('pdf').disabled = !pret; $('jed').disabled = !pret || !P().jed; $('envoi').disabled = !pret || e !== 'vert' || G.occupe(); $('analyse').disabled = !analysable() || G.occupe(); $('horl').disabled = !R.horloge || R.erreurs > 0; $('zero').disabled = R.erreurs > 0;
   $('jed').title = P().jed ? 'Fabriquer le fichier des fusibles' : `Le .jed de la ${P().nom} n'est pas encore pris en charge.`;
   $('envoi').title = e === 'vert' ? 'Mettre le .jed dans le tampon et passer à la programmation' : 'GravéoCraft ne programme pas encore cette puce. Le .jed peut quand même être créé.';
   liste();
@@ -292,7 +292,7 @@ async function renommeCase(i, valide) {
 }
 
 /* ---------- texte et fichiers ---------- */
-let gt; const garde = () => { clearTimeout(gt); gt = setTimeout(() => { try { localStorage.setItem(CLE_TEXTE, JSON.stringify({ t: texte(), fic, propre })); } catch (e) { /* stockage plein ou absent : rien de grave */ } }, 300); };
+let gt; const garde = () => { clearTimeout(gt); gt = setTimeout(() => { try { localStorage.setItem(CLE_TEXTE, JSON.stringify({ t: texte(), fic, propre, etude })); } catch (e) { /* stockage plein ou absent : rien de grave */ } }, 300); };
 /** Partie qui diffère entre deux textes : début, fin dans `a`, fin dans `b`. */
 function ecart(a, b) { let i = 0, j = 0; while (i < a.length && a[i] === b[i]) i++; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++; return [i, a.length - j, b.length - j]; }
 /* L'historique du navigateur est commun à toute la page : il mêle la frappe dans les cases de nom à celle du code. Le code a donc le sien. */
@@ -313,7 +313,8 @@ function va0(p) { const ed = $('ed'), y = texte().slice(0, p).split('\n').length
 function change(genre = '') { note(genre); colore(); maj(); garde(); }
 function ecrit(t) { const x = $('src'); if (vue !== 'code') { vue = 'code'; if (R) dessine(); } x.focus({ preventScroll: true }); x.value = t; change(); x.setSelectionRange(0, 0); foc = -1; $('ed').scrollTop = 0; }
 const quitte = async () => !modifie() || !texte().trim() || (await G.dialog({ title: 'Équations modifiées', message: 'Les derniers changements ne sont pas enregistrés dans un fichier.', buttons: [['Annuler', null], ['Continuer sans enregistrer', true]] })) === true;
-function charge(t, f = { path: null, nom: '' }) { fic = f; propre = t; ecrit(t); garde(); }
+let etude = null;   // d'où viennent les équations, si c'est une analyse : repris dans le rapport
+function charge(t, f = { path: null, nom: '' }) { etude = null; fic = f; propre = t; ecrit(t); garde(); }
 async function neuf() {
   if (!await quitte()) return; const s = R ? P().termes.at(-1)[0] : 19, p = R?.puce.nom || 'ATF16V8B';
   charge(anglais() ? `chip ${p}\n\npin 2, 3 = A, B\npin ${s} = S\n\nS = A and B\n` : `puce ${p}\n\nbroche 2, 3 = A, B\nbroche ${s} = S\n\nS = A et B\n`);
@@ -338,12 +339,15 @@ async function analyse() {
     message: `<p>${esc(tr(`Mets l'${c.name} dans le support, broche 1 en ZIF ${c.pin1}, et bloque le levier.`))}</p><p>Elle est alimentée en 5 V et toutes ses entrées sont essayées. Son contenu n'est ni lu ni modifié.</p><p>Une GAL à mémoires (compteur, registre) sera refusée.</p>` });
   if (!oui) return;
   if (!await G.connecte()) return refus('Programmateur non connecté : vérifie le câble USB.');
-  let mal = null, lu = false;
+  let mal = null, lu = false; const debut = performance.now();
   await G.analyseGal(c, async r => {
     const nom = tr(`${c.name}, relevée par ses broches`); let t = r.lgl;
     // trop de termes pour la puce : les tables relevées restent affichées, avec le motif
     try { t = await invoke('logigal_releve', { texte: r.lgl, source: nom, langue: window.GC_I18N.code }); } catch (e) { mal = e; }
-    charge(t, { path: null, nom: c.name + '_analyse.lgl' }); propre = ''; garde(); pied(); lu = true;
+    charge(t, { path: null, nom: c.name + '_analyse.lgl' }); propre = ''; pied(); lu = true;
+    etude = { puce: R.puce?.nom, date: new Date().toLocaleString(langue()), mesures: r.samples.toLocaleString(langue()), duree: ((performance.now() - debut) / 1000).toLocaleString(langue(), { maximumFractionDigits: 1 }), programmateur: G.programmateur(), etats: r.states, possibles: r.possible };
+    if (!mal) etude.somme = somme(await jed());
+    garde();
   });
   if (lu && !mal) { vue = 'table'; tSortie = ''; tGroupe = null; }
   if (R) dessine();   // les boutons étaient bloqués pendant les mesures
@@ -367,6 +371,21 @@ async function sauve(sous) {
 }
 /** Le .jed du texte affiché. */
 const jed = async () => { await maj(); while (enCours) await new Promise(r => setTimeout(r, 20)); return invoke('logigal_jed'); };
+const langue = () => window.GC_I18N.code === 'fr' ? 'fr-FR' : window.GC_I18N.code, somme = t => (/^\*?C([0-9A-F]{4})\*?\s*$/im.exec(t) || ['', ''])[1].toUpperCase();
+/** Rapport en PDF : brochage, table de vérité, équations, et les conditions de l'analyse s'il y en a eu une. */
+async function rapportPdf() {
+  await maj(); while (enCours) await new Promise(r => setTimeout(r, 20));
+  if (R.erreurs || !R.sorties.length) return refus('Corrige les erreurs avant de faire le rapport.');
+  try {
+    // une table pour tout si elle reste lisible, sinon une par sortie
+    let tables = [await invoke('logigal_table', { sortie: null, groupee: null })];
+    if (tables[0].trop || tables[0].total > 256) { tables = []; for (const o of [...R.sorties].sort((a, b) => a.s - b.s)) tables.push(await invoke('logigal_table', { sortie: o.s, groupee: true })); }
+    const lignes = 512; tables = tables.map(t => ({ ...t, lignes: t.lignes.slice(0, lignes) }));
+    const d = { puce: R.puce.nom, fichier: fic.nom, app: G.appli(), date: new Date().toLocaleString(langue()), somme: P().jed ? somme(await invoke('logigal_jed')) : '', mode: R.mode === 'unique' ? '' : R.mode, boitier: P(), signaux: R.signaux, sorties: R.sorties, horloge: R.horloge, oe: oe(), texte: texte(), tables, analyse: etude?.puce === R.puce.nom ? etude : null };
+    const p = await G.saveOut('save_file', { name: GCRapportGal.fichier(R.puce.nom), bytes: Array.from(GCRapportGal.rapport(d, tr)), kind: 'pdf' });
+    if (p) log('ok', `Rapport de la ${R.puce.nom} enregistré : ${p}`);
+  } catch (e) { return refus(e); }
+}
 async function creeJed() {
   let t; try { t = await jed(); } catch (e) { return refus(e); }
   const p = await G.saveOut('save_file', { name: base() + '.jed', bytes: octets(t), kind: 'jed' }).catch(refus); if (p) log('ok', `Fusibles de la ${R.puce.nom} enregistrés : ${p}`);
@@ -383,7 +402,7 @@ let prete = null;
 async function prepare() {
   const l = await invoke('logigal_puces'); F = Object.fromEntries(l.familles.map(f => [f.nom, f])); REFS = l.references;
   let g = null; try { g = JSON.parse(localStorage.getItem(CLE_TEXTE)); } catch (e) { /* premier lancement */ }
-  if (typeof g?.t === 'string') { $('src').value = g.t; fic = g.fic || fic; propre = g.propre ?? g.t; }
+  if (typeof g?.t === 'string') { $('src').value = g.t; fic = g.fic || fic; etude = g.etude || null; propre = g.propre ?? g.t; }
   else { propre = (await exemples())[0][1]; $('src').value = propre; } H.l = [texte()]; H.i = 0;
   await maj();
 }
@@ -407,7 +426,7 @@ function touche(e) {
   e.preventDefault();
 }
 
-$('neuf').onclick = neuf; $('ouvre').onclick = ouvreFic; $('sauve').onclick = () => sauve(false); $('sous').onclick = () => sauve(true); $('jed').onclick = creeJed; $('analyse').onclick = analyse; $('envoi').onclick = versPuce;
+$('neuf').onclick = neuf; $('ouvre').onclick = ouvreFic; $('sauve').onclick = () => sauve(false); $('sous').onclick = () => sauve(true); $('jed').onclick = creeJed; $('analyse').onclick = analyse; $('envoi').onclick = versPuce; $('pdf').onclick = rapportPdf;
 /** Menu sous un bouton du ruban. `html` : des boutons data-x ; `prend` reçoit celui qui est choisi. */
 let menuDe = null;
 function menu(bouton, html, prend) {

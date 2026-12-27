@@ -103,7 +103,7 @@ voir('index.html', textesHtml(lire(join(UI, 'index.html')).split('<body>')[1]));
 const appJs = lire(join(UI, 'js/app.js')), hd = appJs.indexOf('\nconst HELP = {'), hf = appJs.indexOf('\n};', hd);
 const pages = [...appJs.slice(hd, hf).matchAll(/^ {2}(\w+): \[/gm)].map(m => m[1]), aide = pages.filter(p => !dico.help?.[p]);
 for (const p of aide) manque.set(`page d'aide « ${p} »`, 'app.js');
-const sources = { 'app.js': appJs.slice(0, hd) + appJs.slice(hf + 3), 'hexfile.js': lire(join(UI, 'js/hexfile.js')), 'rapport.js': lire(join(UI, 'js/rapport.js')), 'logigal.js': lire(join(UI, 'js/logigal.js')), 'memoire.js': lire(join(UI, 'js/memoire.js')), 'memoire-calculs.js': lire(join(UI, 'js/memoire-calculs.js')), 'ateliers.js': lire(join(UI, 'js/ateliers.js')) };
+const sources = { 'app.js': appJs.slice(0, hd) + appJs.slice(hf + 3), 'hexfile.js': lire(join(UI, 'js/hexfile.js')), 'rapport.js': lire(join(UI, 'js/rapport.js')), 'logigal.js': lire(join(UI, 'js/logigal.js')), 'rapport-gal.js': lire(join(UI, 'js/rapport-gal.js')), 'memoire.js': lire(join(UI, 'js/memoire.js')), 'memoire-calculs.js': lire(join(UI, 'js/memoire-calculs.js')), 'ateliers.js': lire(join(UI, 'js/ateliers.js')) };
 for (const f of Object.keys(sources)) voir(f, chainesJs(sources[f]).flatMap(c => /[<>]/.test(c) ? textesHtml(c) : [c]));
 for (const d of ['top853-core/src', 'drivers/top853/src', 'crates/gc-host/src', 'crates/gc-plugin-api/src', 'crates/logigal/src', 'app-tauri/src-tauri/src'])
   for (const f of readdirSync(join(RUST, d)).filter(f => f.endsWith('.rs') && f !== 'sim.rs')) voir(d.split('/src')[0].split('/').pop() + '/' + f, chainesRust(lire(join(RUST, d, f))));

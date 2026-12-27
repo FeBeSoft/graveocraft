@@ -379,6 +379,7 @@ async fn save_file(app: AppHandle, state: State<'_, AppState>, name: String, byt
         Some("hex") => (&state.paths.documents, &["hex"]),
         Some("jed") => (&state.paths.documents, &["jed"]),
         Some("lgl") => (&state.paths.documents, &["lgl"]),
+        Some("pdf") => (&state.paths.documents, &["pdf"]),
         Some("gci") | Some("gcimg") => (&state.paths.documents, &["gci"]),
         Some("gcp") => (&state.paths.documents, &["gcp"]),
         Some("txt") => (&state.paths.documents, &["txt", "c", "h"]),
