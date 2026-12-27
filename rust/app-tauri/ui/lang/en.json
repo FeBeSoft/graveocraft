@@ -778,6 +778,7 @@
   "Sur les 24C01/02 anciennes, WP peut être NC.": "On older 24C01/02 chips, WP may be NC."
  },
  "patterns": {
+  "liaison USB perdue : déconnecte, rebranche le programmateur, puis reconnecte ({0})": "USB link lost: disconnect, plug the programmer back in, then reconnect ({0})",
   "{0} : fichier illisible ({1})": "{0}: unreadable file ({1})",
   "{0} fusibles, la puce choisie en a {1}": "{0} fuses, the selected chip has {1}",
   "fusible {0} en trop, la puce choisie en a {1}": "fuse {0} is out of range, the selected chip has {1}",

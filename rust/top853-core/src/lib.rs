@@ -30,7 +30,7 @@ use thiserror::Error;
 pub enum Error {
     #[error("port série : {0}")]
     Serial(#[from] serialport::Error),
-    #[error("entrée/sortie : {0}")]
+    #[error("liaison USB perdue : déconnecte, rebranche le programmateur, puis reconnecte ({0})")]
     Io(#[from] std::io::Error),
     #[error("délai dépassé : {got}/{want} octets reçus")]
     Timeout { got: usize, want: usize },
