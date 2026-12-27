@@ -35,6 +35,18 @@ pub fn logigal_geste(etat: State<Equations>, nom: &str, signal: usize, valeur: b
     serde_json::to_value(etat.0.lock().unwrap_or_else(|e| e.into_inner()).geste(g)).map_err(|e| e.to_string())
 }
 
+/// Table de vérité, hors du fil de la fenêtre : jusqu'à 16 384 combinaisons.
+#[tauri::command]
+pub async fn logigal_table(app: AppHandle, sortie: Option<usize>, groupee: Option<bool>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let etat = app.state::<Equations>();
+        let a = etat.0.lock().unwrap_or_else(|e| e.into_inner());
+        serde_json::to_value(a.table(sortie, groupee)).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub fn logigal_jed(etat: State<Equations>) -> Result<String, String> {
     etat.0.lock().unwrap_or_else(|e| e.into_inner()).jed()

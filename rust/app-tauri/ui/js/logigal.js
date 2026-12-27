@@ -92,10 +92,10 @@ function dessine() {
   $('jed').title = P().jed ? 'Fabriquer le fichier des fusibles' : `Le .jed de la ${P().nom} n'est pas encore pris en charge.`;
   $('envoi').title = e === 'vert' ? 'Mettre le .jed dans le tampon et passer à la programmation' : 'GravéoCraft ne programme pas encore cette puce. Le .jed peut quand même être créé.';
   liste();
-  $('bas').innerHTML = [['code', 'Code', ''], ['noms', 'Variables', ''], ['diag', 'Erreurs et avis', R.erreurs ? `<span class="n err">${R.erreurs}</span>` : av ? `<span class="n warn">${av}</span>` : '<span class="n ok">0</span>'], ['termes', 'Termes', ''], ['essais', 'Essais', R.essais.length ? `<span class="n ${faux ? 'err' : 'ok'}">${bons}/${R.essais.length}</span>` : ''], ['langage', 'LogiGAL', '']]
+  $('bas').innerHTML = [['code', 'Code', ''], ['noms', 'Variables', ''], ['diag', 'Erreurs et avis', R.erreurs ? `<span class="n err">${R.erreurs}</span>` : av ? `<span class="n warn">${av}</span>` : '<span class="n ok">0</span>'], ['termes', 'Termes', ''], ['table', 'Table de vérité', ''], ['essais', 'Essais', R.essais.length ? `<span class="n ${faux ? 'err' : 'ok'}">${bons}/${R.essais.length}</span>` : ''], ['langage', 'LogiGAL', '']]
     .map(([k, t, n]) => `<button role="tab" data-v="${k}" aria-selected="${vue === k}">${t}${n}</button>`).join('');
   $('ed').hidden = vue !== 'code'; $('vue').hidden = vue === 'code'; if (vue !== 'code') fermeAc();
-  $('vue').innerHTML = { code: () => '', noms: vNoms, diag: vDiag, termes: vTermes, essais: vEssais, langage: vLangage }[vue](); colore(); brochage();
+  $('vue').innerHTML = { code: () => '', noms: vNoms, diag: vDiag, termes: vTermes, table: vTable, essais: vEssais, langage: vLangage }[vue](); colore(); brochage();
   if (act !== undefined) { const i = $('vue').querySelector(`[data-r="${act}"]`); i?.focus({ preventScroll: true }); i?.select(); }
 }
 /** Tous les noms du texte, modifiables : signaux dans l'ordre des broches, puis groupes et variables. */
@@ -116,6 +116,28 @@ function vTermes() {
     const plus = [['valide', 'enable'], ['horloge', 'clock'], ['raz', 'reset'], ['rau', 'preset']].filter(([k]) => o[k]).map(([k, en]) => `<li><em>.${mot(k, en)}</em> ${produit(o[k])}</li>`).join('');
     return `<div class="tm"><div><b data-notr>${esc(o.nom)}</b><small>broche ${o.b}</small>${o.reg ? `<small>${o.depart ? 'mémoire, à 1 au départ' : 'mémoire, à 0 au départ'}</small>` : ''}</div><div><div class="cases">${Array.from({ length: cases }, (_, i) => `<i class="${i < plein ? (i < o.max ? 'p' : 't') : ''}"></i>`).join('')}</div><small>${o.rate ? 'à corriger' : o.ecrits > n ? `${n} sur ${o.max}, ${ecrits} avant réduction` : `${n} sur ${o.max}, déjà au plus court`}</small></div><ol data-notr><li>${o.inverse && !o.rate ? `<em>${mot('non', 'not')} (</em>${somme}<em>)</em>` : somme}</li>${plus}</ol></div>`;
   }).join('');
+}
+/* Table de vérité : calculée par la bibliothèque, redemandée quand le texte, la sortie choisie ou le regroupement change. */
+let T = null, tSortie = '', tGroupe = null;   // tSortie : nom de la sortie montrée, vide pour toutes
+function vTable() {
+  if (R.erreurs) return '<div class="vide">La table viendra quand les erreurs seront corrigées.</div>';
+  if (!R.sorties.length) return '<div class="vide">Aucune équation pour le moment.</div>';
+  const so = R.sorties.find(o => cle(o.nom) === tSortie); if (!so) tSortie = '';
+  if (T?.de !== R || T.sortie !== tSortie || T.groupe !== tGroupe) { demandeTable(so?.s ?? null); return ''; }
+  const nom = i => { const s = R.signaux[i]; return `${s.bas ? '/' : ''}${esc(s.nom)}`; }, mem = i => R.sorties.find(o => o.s === i)?.reg, tete = (i, apres) => `<th><span data-notr>${nom(i)}</span><small>broche ${R.signaux[i].b}</small>${mem(i) ? `<small>${apres ? 'après horloge' : 'avant horloge'}</small>` : ''}</th>`;
+  const n = T.entrees.length, hex = !T.groupee && n > 1, larg = Math.ceil(n / 4), choix = [...R.sorties].sort((a, b) => a.s - b.s);
+  const barre = `<div class="tvb">${choix.length > 1 ? `<div class="filtre" role="group" aria-label="Sorties montrées"><button data-t="" aria-pressed="${!tSortie}">Toutes</button>${choix.map(o => `<button data-t="${esc(cle(o.nom))}" aria-pressed="${cle(o.nom) === tSortie}" data-notr>${esc(o.nom)}</button>`).join('')}</div>` : ''}${n > 1 && !T.trop ? `<label title="Réunit les lignes qu'une entrée ne change pas"><input type="checkbox" data-tg${T.groupee ? ' checked' : ''}${n > 11 ? ' disabled' : ''}> Regrouper les lignes pareilles</label>` : ''}</div>`;
+  if (T.trop) return `${barre}<div class="vide">${tSortie ? `Cette sortie dépend de ${n} entrées : la table serait trop longue. L'onglet Termes la résume.` : `Ces sorties dépendent de ${n} entrées : la table serait trop longue. Choisis une sortie ci-dessus.`}</div>`;
+  const cas = (c, i) => `<td class="${c === '1' ? 'u' : c === '?' ? 'x' : 'z'}${i ? '' : ' bord'}">${c}</td>`, tout = T.lignes.map(l => l.join('')).join('');
+  const aide = ['0 et 1 sont les niveaux sur les broches.', tout.includes('-') && "Tiret : l'entrée ne change rien.", tout.includes('Z') && 'Z : sortie coupée.', tout.includes('?') && "? : la sortie dépend de son état d'avant, ou oscille.", T.lignes.length < T.total && `Les ${T.lignes.length} premières lignes sur ${T.total} sont affichées.`].filter(Boolean);
+  return `${barre}<table class="tv"><thead><tr>${hex ? '<th>Hexa</th>' : ''}${T.entrees.map(i => tete(i, false)).join('')}${T.sorties.map(i => tete(i, true)).join('')}</tr></thead><tbody data-notr>${T.lignes.map(([e, s], k) => `<tr>${hex ? `<td class="hx">${k.toString(16).toUpperCase().padStart(larg, '0')}</td>` : ''}${[...e].map(c => `<td class="${c === '1' ? 'e1' : 'z'}">${c}</td>`).join('')}${[...s].map(cas).join('')}</tr>`).join('')}</tbody></table><p class="vide">${aide.map(x => `<span>${x}</span>`).join(' ')}</p>`;
+}
+/** Refait la table après un réglage, sans perdre le bouton qui avait la main. */
+async function retable(q) { await demandeTable(R.sorties.find(o => cle(o.nom) === tSortie)?.s ?? null); $('vue').scrollTop = 0; $('vue').querySelector(q)?.focus({ preventScroll: true }); }
+async function demandeTable(sortie) {
+  const v = { de: R, sortie: tSortie, groupe: tGroupe };
+  try { const t = await invoke('logigal_table', { sortie, groupee: tGroupe }); if (v.de !== R || v.sortie !== tSortie || v.groupe !== tGroupe) return; T = { ...t, ...v }; } catch (e) { log('err', 'LogiGAL : ' + e); return; }
+  if (vue === 'table') $('vue').innerHTML = vTable();
 }
 function vEssais() {
   if (R.erreurs) return '<div class="vide">Les essais tourneront quand les erreurs seront corrigées.</div>';
@@ -316,14 +338,15 @@ async function analyse() {
     message: `<p>${esc(tr(`Mets l'${c.name} dans le support, broche 1 en ZIF ${c.pin1}, et bloque le levier.`))}</p><p>Elle est alimentée en 5 V et toutes ses entrées sont essayées. Son contenu n'est ni lu ni modifié.</p><p>Une GAL à mémoires (compteur, registre) sera refusée.</p>` });
   if (!oui) return;
   if (!await G.connecte()) return refus('Programmateur non connecté : vérifie le câble USB.');
-  let mal = null;
+  let mal = null, lu = false;
   await G.analyseGal(c, async r => {
     const nom = tr(`${c.name}, relevée par ses broches`); let t = r.lgl;
     // trop de termes pour la puce : les tables relevées restent affichées, avec le motif
     try { t = await invoke('logigal_releve', { texte: r.lgl, source: nom, langue: window.GC_I18N.code }); } catch (e) { mal = e; }
-    charge(t, { path: null, nom: c.name + '_analyse.lgl' }); propre = ''; garde(); pied();
+    charge(t, { path: null, nom: c.name + '_analyse.lgl' }); propre = ''; garde(); pied(); lu = true;
   });
-  dessine();   // les boutons étaient bloqués pendant les mesures
+  if (lu && !mal) { vue = 'table'; tSortie = ''; tGroupe = null; }
+  if (R) dessine();   // les boutons étaient bloqués pendant les mesures
   if (mal) await refus(mal);
 }
 /** Texte d'un .lgl venu du disque, ou .jed à relire. Rend le motif en cas de refus. */
@@ -410,7 +433,7 @@ $('src').oninput = e => {
 };
 $('src').onblur = () => { frappe = false; setTimeout(fermeAc, 120); }; $('src').onclick = e => { if (e.detail === 1) posClic = $('src').selectionStart; frappe = false; fermeAc(); pied(); }; $('src').ondblclick = () => ouvreRen(posClic); $('src').onkeyup = e => { if (/^(Arrow|Home|End|Page)/.test(e.key) && $('ac').hidden) pied(); }; $('ed').onscroll = fermeAc;
 $('renI').oninput = apercu; $('ren').onsubmit = e => { e.preventDefault(); fermeRen(true); };
-$('vue').oninput = e => { if (e.target.dataset.r) renommeCase(e.target, false); }; $('vue').onchange = e => { if (e.target.dataset.r) renommeCase(e.target, true); };
+$('vue').oninput = e => { if (e.target.dataset.r) renommeCase(e.target, false); }; $('vue').onchange = e => { if ('tg' in e.target.dataset) { tGroupe = e.target.checked; retable('[data-tg]'); return; } if (e.target.dataset.r) renommeCase(e.target, true); };
 $('vue').onkeydown = e => { const i = e.target; if (!i.dataset.r) return; if (e.key === 'Enter') { e.preventDefault(); renommeCase(i, true); } if (e.key === 'Escape') { e.stopPropagation(); i.value = i.dataset.nom; renommeCase(i, false); } };
 $('src').addEventListener('beforeinput', e => { if (/^history/.test(e.inputType)) { e.preventDefault(); pas(e.inputType === 'historyRedo' ? 1 : -1); } });
 $('src').onkeydown = e => {
@@ -426,7 +449,7 @@ $('src').onkeydown = e => {
   if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); insert(e.target, '  '); }
 };
 $('bas').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { vue = b.dataset.v; dessine(); $('vue').scrollTop = 0; if (vue === 'code') $('src').focus({ preventScroll: true }); else $('bas').querySelector('[aria-selected=true]').focus(); } };
-$('vue').onclick = e => { const b = e.target.closest('[data-l]'); if (b) va(+b.dataset.l, +(b.dataset.c || 0)); };
+$('vue').onclick = e => { const t = e.target.closest('[data-t]'); if (t) { tSortie = t.dataset.t; tGroupe = null; retable(`[data-t="${CSS.escape(tSortie)}"]`); return; } const b = e.target.closest('[data-l]'); if (b) va(+b.dataset.l, +(b.dataset.c || 0)); };
 $('ac').onpointerdown = e => { const d = e.target.closest('[data-i]'); if (d) { e.preventDefault(); prendAc(+d.dataset.i); } };
 $('tri').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { reg().tri = b.dataset.g; G.saveSettings(); liste(); $('liste').scrollTop = 0; } };
 $('cherche').oninput = liste; $('filtre').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { coul = b.dataset.c; liste(); } };

@@ -1,6 +1,19 @@
 {
  "_doc": "GravéoCraft - English. Keys are the French texts of the interface, values their translation. {0}, {1}… are variable parts. A missing text stays in French.",
  "strings": {
+  "Table de vérité": "Truth table",
+  "La table viendra quand les erreurs seront corrigées.": "The table will appear once the errors are fixed.",
+  "après horloge": "after clock",
+  "avant horloge": "before clock",
+  "Sorties montrées": "Outputs shown",
+  "Toutes": "All",
+  "Réunit les lignes qu'une entrée ne change pas": "Merges the rows that an input does not change",
+  "Regrouper les lignes pareilles": "Merge identical rows",
+  "0 et 1 sont les niveaux sur les broches.": "0 and 1 are the levels on the pins.",
+  "Tiret : l'entrée ne change rien.": "Dash: the input changes nothing.",
+  "Z : sortie coupée.": "Z: output off.",
+  "? : la sortie dépend de son état d'avant, ou oscille.": "?: the output depends on its previous state, or oscillates.",
+  "Hexa": "Hex",
   "Enregistrement": "Saving",
   "Ouverture": "Opening",
   "tampon": "buffer",
@@ -1215,6 +1228,9 @@
   "Atelier": "Workshop"
  },
  "patterns": {
+  "Cette sortie dépend de {0} entrées : la table serait trop longue. L'onglet Termes la résume.": "This output depends on {0} inputs: the table would be too long. The Terms tab sums it up.",
+  "Ces sorties dépendent de {0} entrées : la table serait trop longue. Choisis une sortie ci-dessus.": "These outputs depend on {0} inputs: the table would be too long. Pick an output above.",
+  "Les {0} premières lignes sur {1} sont affichées.": "The first {0} rows out of {1} are shown.",
   "{0} · somme {1} · CRC {2}": "{0} · sum {1} · CRC {2}",
   "liaison USB perdue : déconnecte, rebranche le programmateur, puis reconnecte ({0})": "USB link lost: disconnect, plug the programmer back in, then reconnect ({0})",
   "{0} : fichier illisible ({1})": "{0}: unreadable file ({1})",

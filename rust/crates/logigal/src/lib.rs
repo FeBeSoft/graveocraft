@@ -53,6 +53,10 @@ impl Atelier {
         }
         e.vue.clone()
     }
+    /// Table de vérité d'une sortie ou de toutes.
+    pub fn table(&self, sortie: Option<usize>, groupee: Option<bool>) -> simulation::Table {
+        self.courant.as_ref().map(|(a, _)| simulation::table(a, sortie, groupee)).unwrap_or_default()
+    }
     pub fn jed(&self) -> Result<String, String> {
         self.courant.as_ref().map_or(Err("Aucune équation pour le moment.".into()), |(a, _)| jed::jed(a))
     }
