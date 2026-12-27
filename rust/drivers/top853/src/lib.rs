@@ -337,7 +337,7 @@ mod tests {
                 },
             };
             assert_eq!((d.pins, d.pin1), place, "{}", d.key);
-            assert!(d.can("read") && d.can("write") != matches!(e, Engine::Gal(c) if !c.writable()) && d.status != "a_venir", "{}", d.key);
+            assert!(d.can("read") && d.can("write") && d.status != "a_venir", "{}", d.key);
         }
     }
 
@@ -355,13 +355,12 @@ mod tests {
             ("STAND_628128_128Kx8", "read|write|verify"),
             ("STAND_628512_512Kx8", "read|write|verify"),
             ("ATMEL_ATF16V8B", "read|write|erase|blank|verify"),
-            ("LATTICE_GAL20V8B", "read|verify"),
+            ("LATTICE_GAL20V8B", "read|write|erase|blank|verify"),
         ] {
             assert_eq!(find(key).unwrap().ops.join("|"), ops, "{key}");
         }
         assert!(matches!(engine(find("ATMEL_ATF16V8B").unwrap()), Ok(Engine::Gal(gal::ATF16V8B))));
         assert!(matches!(engine(find("LATTICE_GAL20V8B").unwrap()), Ok(Engine::Gal(gal::GAL20V8B))));
-        assert!(device_for("LATTICE_GAL20V8B", "write").is_err() && device_for("LATTICE_GAL20V8B", "erase").is_err(), "écriture jamais relevée");
         assert!(device_for("AMD_Am27C256_12_75V", "erase").is_err(), "une EPROM ne s'efface qu'aux UV");
     }
 }

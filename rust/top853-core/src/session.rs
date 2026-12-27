@@ -77,7 +77,7 @@ fn check_contacts(dev: &mut Top853, r: &[u8], s: &Socket, writing: bool) -> Resu
     let list = bad.iter().map(|z| format!("{} (ZIF {z})", chip_pin(*z))).collect::<Vec<_>>().join(", ");
     let text = format!("pas de contact sur la broche {list}");
     if writing {
-        return Err(Error::Other(format!("{text} : rien n'a été écrit, nettoie les broches et replace la puce")));
+        return Err(Error::Other(format!("{text} : opération arrêtée, nettoie les broches et replace la puce")));
     }
     dev.log(LogKind::Err, format!("Attention, {text} : la lecture peut être fausse"));
     Ok(())

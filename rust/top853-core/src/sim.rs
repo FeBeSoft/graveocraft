@@ -27,6 +27,10 @@ pub struct Firmware {
     /// impulsions d'effacement sans effet (W27C512)
     pub stubborn: u32,
     pub contacts: [u8; 5],
+    /// contacts vus après la première impulsion d'effacement d'une GAL (puce qui bouge)
+    pub contacts_after: Option<[u8; 5]>,
+    /// GAL20V8B : ligne 58, réglages d'écriture inscrits par le fabricant
+    pub settings: [u8; 8],
     pub power_ok: bool,
     pub faults: Vec<String>,
     /// réponses : octets utiles, longueur totale
@@ -73,7 +77,7 @@ impl Firmware {
             (Model::Gal20, _) => [0x00, 0xff, 0xff, 0xff, 0x00],
         };
         Firmware {
-            model, mem, contacts, weak: vec![], stubborn: 0, vpp_pins: [false; 41], long_pulse: false, power_ok: true, faults: vec![], replies: vec![], written: 0, pins: [true; 41], low: 0, latch: 0,
+            model, mem, contacts, contacts_after: None, settings: [0, 4, 0x3a, 0xa1, 0, 0, 0, 0], weak: vec![], stubborn: 0, vpp_pins: [false; 41], long_pulse: false, power_ok: true, faults: vec![], replies: vec![], written: 0, pins: [true; 41], low: 0, latch: 0,
             dir: 0, vcc: 0, vcc_volts: 50, vpp: 0, vpp_volts: 0, pulse: false, buf: vec![], out: vec![], unlock: vec![], addr51: 0, bits: vec![],
             dout: None, do_level: true, wren: false, ports: [0; 3], rows: vec![], shift: (vec![], 0),
             sdin: vec![], ticks: 0, pulses: vec![],
@@ -165,18 +169,24 @@ impl Firmware {
         let (ready, row, w) = if self.model == Model::Gal16 {
             (self.vpp == 12 && self.vpp_volts == 120, (a >> 4) << 1 | (c >> 2 & 1) | (b & 1) << 5, 32)
         } else {
-            (self.vpp == 10 && self.vpp_volts == 140, (a >> 2 & 7) << 1 | (a >> 7) << 4 | (c >> 3 & 1) | (b & 1) << 5, 40)
+            (self.vpp == 10 && matches!(self.vpp_volts, 140 | 145), (a >> 2 & 7) << 1 | (a >> 7) << 4 | (c >> 3 & 1) | (b & 1) << 5, 40)
         };
         if !ready || !self.on() {
             return self.faults.push("GAL lue ou écrite hors tension".into());
         }
         let base = w * 64;
         // P/V à 1 : programmation ; la ligne 63 efface tout
-        let burn = self.model == Model::Gal16 && b & 4 != 0;
+        let burn = if self.model == Model::Gal16 { b & 4 != 0 } else { self.pins[30] };
         if burn && row == 63 && self.pins[19] {
             self.pulses.push((row, vec![], self.ticks));
             if self.stubborn > 0 { self.stubborn -= 1 } else { self.mem.fill(0xff) }
             *self.mem.last_mut().unwrap() &= 3;
+            self.contacts = self.contacts_after.unwrap_or(self.contacts);
+            return;
+        }
+        if row == 58 && !burn && self.model == Model::Gal20 {
+            self.rows.push(58);
+            self.shift = ((0..64).map(|k| self.settings[k / 8] >> (k % 8) & 1 == 1).collect(), 0);
             return;
         }
         let fuses: Vec<usize> = match row {
@@ -277,8 +287,8 @@ impl Firmware {
                 self.shift.1 += 1;
                 self.sdin.push(self.pins[19]);
             }
-            Model::Gal16 if p == 21 && fall => self.ticks = 0,
-            Model::Gal16 if p == 21 && rise => self.gal_strobe(),
+            Model::Gal16 | Model::Gal20 if p == 21 && fall => self.ticks = 0,
+            Model::Gal16 | Model::Gal20 if p == 21 && rise => self.gal_strobe(),
             _ => {}
         }
     }
@@ -371,6 +381,9 @@ impl Firmware {
                 let old = std::mem::replace(&mut self.ports[c[0] as usize - 0x11], c[1]);
                 if c[0] == 0x13 && self.model == Model::Gal16 {
                     self.pins[19] = c[1] & 8 != 0;
+                }
+                if c[0] == 0x13 && self.model == Model::Gal20 {
+                    self.pins[30] = c[1] & 0x10 != 0;
                 }
                 if c[0] == 0x12 {
                     self.pins[18] = c[1] & 2 != 0; // l'horloge est aussi sur ce port

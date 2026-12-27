@@ -1,5 +1,6 @@
 //! GAL 16V8 et 20V8 : fusibles relevés sur les captures de l'ATF16V8B et de la GAL20V8B.
-//! L'ATF16V8B s'efface et se programme aussi ; la GAL20V8B, dont l'écriture n'a pas été capturée, se lit seulement.
+//! L'effacement et la programmation de l'ATF16V8B sont ceux de la capture. Ceux de la GAL20V8B n'ont pas été capturés :
+//! même déroulé, P/V sur la broche 22, tension et durées lues dans la puce (ligne 58).
 //!
 //! Sous tension de lecture, la GAL se lit ligne par ligne : numéro de ligne sur 6 broches, front bas de STB
 //! (ZIF 21), puis un bit par coup d'horloge (ZIF 18). Pour écrire, les bits entrent par SDIN (ZIF 19) avec P/V à 1
@@ -21,6 +22,8 @@ pub const GAL20V8B: Chip = Chip { width: 40, vpp: 140 };
 /// Ligne de configuration, la même pour les deux familles : 82 bits.
 const CONFIG: u8 = 60;
 const ERASE: u8 = 63;
+/// Réglages d'écriture inscrits par le fabricant (GAL20V8B) : lus, jamais écrits.
+const SETTINGS: u8 = 58;
 const LINES_PER_TRANSFER: usize = 4;
 
 /// Ce qui change dans le support entre les deux familles.
@@ -42,10 +45,6 @@ impl Chip {
     pub fn size(self) -> usize {
         self.fuses().div_ceil(8)
     }
-    /// Vrai si l'effacement et la programmation ont été relevés sur une vraie puce.
-    pub fn writable(self) -> bool {
-        self == ATF16V8B
-    }
     fn wiring(self) -> Wiring {
         if self.width == 32 {
             Wiring { socket: Socket { pins: 20, pin1: 11, nc: &[] }, vcc: 30, vpp: 12, sdo: 22, bit: 0x10 }
@@ -63,14 +62,21 @@ impl Chip {
         let p12 = idle | row >> 5;
         vec![0x11, p11, 0x13, p13, 0x12, p12, 0x12, p12 & !8, 0x12, p12, 0x0e, 0x1a, self.wiring().sdo, 0]
     }
-    /// Ligne 16V8 à programmer : bits dans le registre, puis 40 ms sur STB sous 12 V, et 12 V coupés.
-    fn burn(self, row: u8, bits: impl Iterator<Item = bool>) -> Vec<u8> {
+    /// Ligne à programmer : bits dans le registre, puis `ticks` x 10 ms sur STB, et tension coupée.
+    fn burn(self, row: u8, bits: impl Iterator<Item = bool>, ticks: usize) -> Vec<u8> {
         let w = self.wiring();
-        let mut c = vec![0x0e, 0x14, w.vpp, 0, 0x0e, 0x1a, w.sdo, 0, 0x12, 0x1c | row >> 5, 0x11, (row >> 1 & 15) << 4, 0x13, 8 | (row & 1) << 2];
+        let mut c = vec![0x0e, 0x14, w.vpp, 0, 0x0e, 0x1a, w.sdo, 0];
+        if self.width == 32 {
+            c.extend([0x12, 0x1c | row >> 5, 0x11, (row >> 1 & 15) << 4, 0x13, 8 | (row & 1) << 2]);
+        } else {
+            c.extend([0x12, 0x2c | row >> 5, 0x11, (row >> 1 & 7) << 2 | (row >> 4 & 1) << 7, 0x13, (row & 1) << 3, PIN_HIGH, 30]);
+        }
         for b in bits {
             c.extend([if b { PIN_HIGH } else { PIN_LOW }, 19, PIN_HIGH, 18, PIN_LOW, 18]);
         }
-        c.extend([PIN_LOW, 21, 0x1b, 0x1b, 0x1b, 0x1b, PIN_HIGH, 21, 0x0e, 0x14, 0, 0]);
+        c.extend([PIN_LOW, 21]);
+        c.extend(vec![0x1b; ticks]);
+        c.extend([PIN_HIGH, 21, 0x0e, 0x14, 0, 0]);
         c
     }
     /// Lignes à lire, avec les fusibles dans l'ordre où la puce les sort.
@@ -150,24 +156,86 @@ pub fn read(dev: &mut Top853, c: Chip, mut progress: impl FnMut(f32), mut block:
     Ok(out)
 }
 
-fn check_writable(c: Chip) -> Result<()> {
-    if c.writable() { Ok(()) } else { Err(Error::Other("cette GAL ne peut être que lue pour l'instant".into())) }
+/// Tension et durées des impulsions, en unités de 10 ms.
+#[derive(Debug, PartialEq)]
+struct Pulses {
+    chip: Chip,
+    program: usize,
+    erase: usize,
 }
 
-/// Efface toute la puce, signature, configuration et protection comprises, puis relit.
-pub fn erase(dev: &mut Top853, c: Chip, mut progress: impl FnMut(f32)) -> Result<()> {
-    check_writable(c)?;
+/// Réglages d'une GAL20V8B Lattice d'après sa ligne 58 ; `None` si ce n'est pas une puce connue.
+fn pulses_from(s: &[u8; 8]) -> Option<Pulses> {
+    if s[2] != 0x3a || s[3] != 0xa1 {
+        return None;
+    }
+    let (vpp, program, erase) = match s[1] & 15 {
+        3 => (145, 40, 100),
+        4 => (140, 100, 100),
+        5 => {
+            let w = u16::from_le_bytes([s[4], s[5]]);
+            let ms = *[1, 2, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200].get(usize::from(w >> 5 & 15))?;
+            (50 + 5 * u32::from(s[5] >> 1 & 31), ms, (25 << (s[4] >> 2 & 7)) / 2)
+        }
+        _ => return None,
+    };
+    // hors de cette plage, ce n'est plus une 20V8B : mieux vaut ne rien envoyer
+    if !(120..=145).contains(&vpp) || !(10..=200).contains(&program) || !(10..=200).contains(&erase) {
+        return None;
+    }
+    Some(Pulses { chip: Chip { width: 40, vpp: vpp as u8 }, program: usize::div_ceil(program, 10), erase: usize::div_ceil(erase, 10) })
+}
+
+fn pulses(dev: &mut Top853, c: Chip) -> Result<Pulses> {
+    if c.width == 32 {
+        return Ok(Pulses { chip: c, program: 4, erase: 4 });
+    }
+    let bit = c.wiring().bit;
+    let mut s = [0u8; 8];
     powered(
         dev,
         |d| up(d, c),
         |d| {
-            d.stream(&c.burn(ERASE, [true].into_iter()), "effacement")?;
+            let mut cmd = c.select(SETTINGS);
+            cmd.extend([0x03, 0x08, 18, 0x09, 18].repeat(64));
+            cmd.push(READ_BUFFER);
+            let r = d.transaction(&cmd, 1, "réglages d'écriture", 8000, false)?;
+            for (k, v) in r[..64].iter().enumerate() {
+                s[k / 8] |= u8::from(v & bit != 0) << (k % 8);
+            }
+            Ok(())
+        },
+        down,
+    )?;
+    let text = crate::hex(&s);
+    dev.log(LogKind::Info, format!("Réglages d'écriture inscrits dans la GAL : {text}"));
+    let p = pulses_from(&s).ok_or_else(|| Error::Other(format!("réglages d'écriture inattendus dans la GAL ({text}) : rien n'a été écrit")))?;
+    dev.log(LogKind::Info, format!("Écriture sous {:.1} V, impulsions de {} ms", f32::from(p.chip.vpp) / 10.0, p.program * 10));
+    Ok(p)
+}
+
+/// Relecture après une impulsion : un échec ne doit pas laisser croire que la puce est intacte.
+fn read_back(dev: &mut Top853, c: Chip, progress: impl FnMut(f32)) -> Result<Vec<u8>> {
+    read(dev, c, progress, |_, _| {}).map_err(|e| match e {
+        Error::Other(m) => Error::Other(format!("impulsion envoyée, mais la relecture a échoué, recommence ({m})")),
+        e => e,
+    })
+}
+
+/// Efface toute la puce, signature, configuration et protection comprises, puis relit.
+pub fn erase(dev: &mut Top853, c: Chip, mut progress: impl FnMut(f32)) -> Result<()> {
+    let p = pulses(dev, c)?;
+    powered(
+        dev,
+        |d| up(d, p.chip),
+        |d| {
+            d.stream(&c.burn(ERASE, [true].into_iter(), p.erase), "effacement")?;
             d.wait(104, 0.0, 0.5, &mut progress);
             Ok(())
         },
         down,
     )?;
-    let mut back = read(dev, c, |f| progress(0.5 + 0.5 * f), |_, _| {})?;
+    let mut back = read_back(dev, c, |f| progress(0.5 + 0.5 * f))?;
     // les bits en trop du dernier octet ne sont pas des fusibles
     back[c.size() - 1] |= !0 << (c.fuses() % 8);
     check_blank(&back)
@@ -175,7 +243,6 @@ pub fn erase(dev: &mut Top853, c: Chip, mut progress: impl FnMut(f32)) -> Result
 
 /// Programme les fusibles des octets `addrs` ; refuse si la puce n'est pas vierge là où il faut.
 pub fn write(dev: &mut Top853, c: Chip, data: &[u8], addrs: &[usize], mut progress: impl FnMut(f32)) -> Result<()> {
-    check_writable(c)?;
     check_size(data, c.size())?;
     let mut data = data[..c.size()].to_vec();
     data[c.size() - 1] &= !(!0 << (c.fuses() % 8));
@@ -190,13 +257,14 @@ pub fn write(dev: &mut Top853, c: Chip, data: &[u8], addrs: &[usize], mut progre
         progress(1.0);
         return Ok(());
     }
+    let p = pulses(dev, c)?;
     powered(
         dev,
-        |d| up(d, c),
+        |d| up(d, p.chip),
         |d| {
             for (i, (row, fuses)) in rows.iter().enumerate() {
                 d.check_cancel()?;
-                let mut cmd = c.burn(*row, fuses.iter().map(|&f| want(f)));
+                let mut cmd = c.burn(*row, fuses.iter().map(|&f| want(f)), p.program);
                 cmd.push(READ_BUFFER);
                 d.transaction(&cmd, 1, "programmation", 8000, false)?;
                 progress(0.2 + 0.6 * (i + 1) as f32 / rows.len() as f32);
@@ -205,7 +273,7 @@ pub fn write(dev: &mut Top853, c: Chip, data: &[u8], addrs: &[usize], mut progre
         },
         down,
     )?;
-    let back = read(dev, c, |f| progress(0.8 + 0.2 * f), |_, _| {})?;
+    let back = read_back(dev, c, |f| progress(0.8 + 0.2 * f))?;
     match (0..c.size()).find(|&a| need[a] && back[a] != data[a]) {
         None => Ok(()),
         Some(a) => Err(Error::Other(format!("l'octet 0x{a:04X} ne se programme pas (lu {:02X}, attendu {:02X})", back[a], data[a]))),
@@ -277,7 +345,7 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_erase_or_row_is_reported_and_the_20v8_is_read_only() {
+    fn a_failed_erase_or_row_is_reported() {
         let (sim, mut dev) = Sim::new(Model::Gal16, content(ATF16V8B));
         sim.get().stubborn = 1;
         assert!(erase(&mut dev, ATF16V8B, |_| {}).unwrap_err().to_string().contains("effacement incomplet"));
@@ -285,9 +353,47 @@ mod tests {
         sim.get().weak = vec![(60, 1)];
         assert!(write(&mut dev, ATF16V8B, &[0; 275], &(0..275).collect::<Vec<_>>(), |_| {}).unwrap_err().to_string().contains("ne se programme pas"));
         sim.assert_clean();
-        let (sim, mut dev) = Sim::new(Model::Gal20, content(GAL20V8B));
-        assert!(erase(&mut dev, GAL20V8B, |_| {}).is_err() && write(&mut dev, GAL20V8B, &[0; 339], &[0], |_| {}).is_err());
-        assert!(sim.get().replies.is_empty());
+    }
+
+    #[test]
+    fn a_lost_contact_after_the_erase_pulse_does_not_claim_that_nothing_happened() {
+        // journal d'essai du 27/12/2026 : broche 16 perdue juste après l'impulsion
+        let (sim, mut dev) = Sim::new(Model::Gal16, content(ATF16V8B));
+        sim.get().contacts_after = Some([0x00, 0xfc, 0xff, 0x3e, 0x00]);
+        let e = erase(&mut dev, ATF16V8B, |_| {}).unwrap_err().to_string();
+        assert_eq!(sim.get().pulses.len(), 1);
+        assert!(e.contains("impulsion envoyée") && e.contains("broche 16") && !e.contains("rien n'a été écrit"), "{e}");
+    }
+
+    #[test]
+    fn the_20v8_is_erased_and_programmed_with_its_own_settings() {
+        let (c, want) = (GAL20V8B, content(GAL20V8B));
+        let every: Vec<usize> = (0..c.size()).collect();
+        for (algo, ticks) in [(4, 10), (3, 4)] {
+            let (sim, mut dev) = Sim::new(Model::Gal20, content(c));
+            sim.get().settings[1] = algo;
+            erase(&mut dev, c, |_| {}).unwrap();
+            assert!(sim.get().mem[..338].iter().all(|&b| b == 0xff));
+            write(&mut dev, c, &want, &every, |_| {}).unwrap();
+            assert!(sim.get().mem == want);
+            let pulses = std::mem::take(&mut sim.get().pulses);
+            assert_eq!((pulses[0].0, pulses[0].2), (63, 10));
+            assert!(pulses[1..].iter().all(|(row, _, t)| (*row <= 40 || *row == 60) && *t == ticks), "ni protection, ni ligne 58");
+            sim.assert_clean();
+        }
+    }
+
+    #[test]
+    fn unknown_settings_stop_before_any_pulse() {
+        for s in [[0xff; 8], [0; 8], [0, 2, 0x3a, 0xa1, 0, 0, 0, 0], [0, 4, 0x3a, 0x8f, 0, 0, 0, 0], [0, 5, 0x3a, 0xa1, 0xff, 0xff, 0, 0]] {
+            let (sim, mut dev) = Sim::new(Model::Gal20, content(GAL20V8B));
+            sim.get().settings = s;
+            assert!(erase(&mut dev, GAL20V8B, |_| {}).unwrap_err().to_string().contains("rien n'a été écrit"));
+            assert!(sim.get().pulses.is_empty() && sim.get().mem == content(GAL20V8B));
+        }
+        // algorithme 5 : 14 V, 100 ms et 100 ms calculés depuis les octets 4 et 5
+        let p = pulses_from(&[0, 5, 0x3a, 0xa1, 0x8c, 0x25, 0, 0]).unwrap();
+        assert_eq!(p, Pulses { chip: Chip { width: 40, vpp: 140 }, program: 10, erase: 10 });
     }
 
     #[test]
