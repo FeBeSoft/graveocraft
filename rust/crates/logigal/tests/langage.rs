@@ -206,3 +206,65 @@ fn machines() {
     let u = a.renomme(&u, "A", "SI").unwrap();
     assert!(u.contains("autres -> REPOS") && u.contains("sinon -> REPOS") && u.contains(" si SI\n") && u.contains("-> M=REPOS"), "{u}");
 }
+
+/// La table refait l'afficheur d'origine, et chaque ligne dit la même chose que la simulation.
+#[test]
+fn table_de_verite() {
+    let mut a = Atelier::default();
+    a.analyse(logigal::EXEMPLES_FR[1].1);
+    let t = a.table(None, None);
+    assert_eq!((t.entrees.len(), t.sorties.len(), t.total, t.groupee), (4, 7, 16, false));
+    assert_eq!(t.lignes[0], ("0000".into(), "1111110".into()));
+    assert_eq!(t.lignes[10], ("1010".into(), "1110111".into()));
+
+    // niveaux des broches, barres comprises, avec une sortie qui en relit une autre
+    a.analyse("puce 16V8\nbroche 2, 3 = A, /B\nbroche 15 = /S\nbroche 16 = T\nS = A et B\nT = non S");
+    let t = a.table(None, Some(false));
+    let l: Vec<_> = t.lignes.iter().map(|(e, s)| format!("{e} {s}")).collect();
+    assert_eq!(l, ["00 11", "01 11", "10 00", "11 11"]);
+    assert_eq!(a.table(Some(t.sorties[1]), None).sorties.len(), 1);
+    // B à 1 suffit, sinon A à 0
+    let l: Vec<_> = a.table(None, Some(true)).lignes.into_iter().map(|(e, s)| format!("{e} {s}")).collect();
+    assert_eq!(l, ["0- 11", "10 00", "11 11"]);
+
+    // sortie coupée, bascule faite de portes, constante
+    a.analyse("puce 16V8\nbroche 2, 3 = A, G\nbroche 15 = S\nS = A\nS.valide = G");
+    assert_eq!(a.table(None, Some(true)).lignes.iter().map(|x| x.1.as_str()).collect::<String>(), "Z0Z1");
+    a.analyse("puce 16V8\nbroche 2, 3 = R, S\nbroche 15 = Q\nQ = S ou (Q et non R)");
+    assert_eq!(a.table(None, Some(false)).lignes.iter().map(|x| x.1.as_str()).collect::<String>(), "?101");
+    a.analyse("puce 16V8\nbroche 15 = S\nS = 1");
+    assert_eq!(a.table(None, None).lignes, [(String::new(), "1".to_string())]);
+}
+
+/// Compteur : la table donne l'état suivant, comme un vrai front d'horloge.
+#[test]
+fn table_a_memoires() {
+    use logigal::Geste;
+    for (x, une) in [(2, None), (3, None), (4, Some(0)), (4, Some(7))] {
+        let mut a = Atelier::default();
+        let (n, mem) = { let b = a.analyse(logigal::EXEMPLES_FR[x].1); (b.analyse.signaux.clone(), b.analyse.sorties.iter().filter(|o| o.reg).map(|o| o.s).collect::<Vec<_>>()) };
+        let t = a.table(une.map(|k: usize| mem[k]), Some(false));
+        assert!(!t.trop && t.total == 1 << t.entrees.len());
+        for tour in 0..40usize {
+            for (k, i) in t.entrees.iter().enumerate().filter(|(_, i)| !n[**i].sortie) {
+                a.geste(Geste::Niveau(*i, (tour * 7 >> k) & 1 == 1));
+            }
+            let avant = a.geste(Geste::Niveau(usize::MAX, false));
+            let cas = t.entrees.iter().fold(0, |c, i| c * 2 + usize::from(avant.v[*i] != n[*i].bas));
+            let apres = a.geste(Geste::Horloge);
+            // une sortie directe se lit avant le front, une mémoire après
+            let vu: String = t.sorties.iter().map(|i| { let v = if mem.contains(i) { &apres } else { &avant }; if v.z[*i] { 'Z' } else if v.v[*i] != n[*i].bas { '1' } else { '0' } }).collect();
+            assert_eq!(t.lignes[cas].1, vu, "exemple {x}, tour {tour}, cas {cas}");
+        }
+    }
+}
+
+#[test]
+fn table_trop_longue() {
+    let mut a = Atelier::default();
+    a.analyse("puce 16V8\nbroche 1..9 = A1..A9\nbroche 11..14 = B1..B4\nbroche 17..19 = B5..B7\nbroche 15, 16 = S, T\nS = A1 et A2 et A3 et A4 et A5 et A6 et A7 et A8\nT = A9 et B1 et B2 et B3 et B4 et B5 et B6 et B7");
+    let t = a.table(None, None);
+    assert!(t.trop && t.lignes.is_empty() && t.entrees.len() == 16, "{t:?}");
+    let s = a.table(Some(t.sorties[0]), None);
+    assert!(!s.trop && s.groupee && s.total == 9, "{s:?}");
+}

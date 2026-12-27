@@ -546,8 +546,10 @@ fn main() {
             equations::logigal_puces,
             equations::logigal_analyse,
             equations::logigal_geste,
+            equations::logigal_table,
             equations::logigal_jed,
             equations::logigal_relit,
+            equations::logigal_releve,
             equations::logigal_renomme,
             equations::logigal_exemples
         ])

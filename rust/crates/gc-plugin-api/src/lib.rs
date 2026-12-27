@@ -269,6 +269,9 @@ pub enum Request {
     /// données : tampon complet de la puce ; `addrs` vide = toutes les adresses
     Write { device: String, #[serde(default)] addrs: Vec<usize>, #[serde(default)] params: serde_json::Value },
     Erase { device: String },
+    /// Relève le fonctionnement d'une GAL par ses broches, sans lire ses fusibles.
+    /// Réponse : JSON { "lgl" : équations LogiGAL, "outputs": [broche…], "unused": [broche…], "samples" }
+    Analyze { device: String },
     /// Recherche la puce présente dans le support. Réponse : JSON { "found", "family", "acks", "candidates": [clé…], "detail" }
     Detect { #[serde(default)] family: Option<String> },
     /// Applique de nouveaux réglages (mêmes clés que [`SettingsSchema`]).

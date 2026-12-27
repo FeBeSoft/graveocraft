@@ -9,3 +9,6 @@ license = "GPL-3.0-or-later"
 # sans libudev : sur Windows l'énumération passe par SetupAPI
 serialport = { version = "4", default-features = false }
 thiserror = "2"
+
+[dev-dependencies]
+logigal = { path = "../crates/logigal" }
