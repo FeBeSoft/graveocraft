@@ -27,7 +27,7 @@ const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String
 /* ===================== état ===================== */
 const DEFAULTS = {
   theme: 'dark', driver: null,
-  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, report: true, confirm: true, ascii: true, pinColors: true, zifNums: true, logMax: 5000, autoConnect: true, updateAuto: false, dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
+  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, report: true, confirm: true, ascii: true, pinColors: true, zifNums: true, leverTop: false, logMax: 5000, autoConnect: true, updateAuto: false, dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
     serial: { addr: 0, len: 2, fmt: 'le', start: 1, step: 1, next: 1, detect: false } },
   drivers: {}, favorites: {}, recents: {}, lastChip: {}, rapports: {},
 };
@@ -180,16 +180,26 @@ const libFind = (list, c) => {
 const pinoutOf = c => { const p = libFind(S.boot.library.pinouts, c); return p && c && p.pins.length === c.pins ? p : null; };
 
 /* ===================== ZIF 40 ===================== */
-for (let n = 1; n <= 20; n++) $('colL').insertAdjacentHTML('beforeend', `<div class="slot" data-z="${n}"><span class="num">${n}</span></div>`);
-for (let n = 40; n >= 21; n--) $('colR').insertAdjacentHTML('beforeend', `<div class="slot" data-z="${n}"><span class="num">${n}</span></div>`);
-const PITCH = 19, ZIF_TOP = 48;   // pas des broches et marge haute du support (px)
+for (let n = 1; n <= 40; n++) $('colL').insertAdjacentHTML('beforeend', `<div class="slot" data-z="${n}"><span class="num">${n}</span></div>`);
+const PITCH = 19, ZIF_TOP = 48, ZIF_END = 16;   // pas des broches, marges du support côté levier et côté opposé (px)
+/** Broches des colonnes gauche et droite, de haut en bas. Levier en bas (TOP853 posé devant soi) : le support fait un demi-tour. */
+const zifCols = top => { const a = Array.from({ length: 20 }, (_, i) => i + 1), b = a.map(n => 41 - n); return top ? [a, b] : [[...b].reverse(), [...a].reverse()]; };
+/** Haut du boîtier dessiné, en px. */
+const icTop = (pins, p1, top) => (top ? ZIF_TOP + (p1 - 1) * PITCH : ZIF_END + (21 - p1 - pins / 2) * PITCH) - 4;
 // puce calée dans le support : broche 1 en face de `pin1`, colonne de droite en remontant
 const chipPin = (z, pins, p1) => { const half = pins / 2; if (z >= p1 && z < p1 + half) return z - p1 + 1; const r1 = 41 - p1 - half + 1; if (z >= r1 && z <= 41 - p1) return half + (z - r1) + 1; return 0; };
 const zifOf = (p, pins, p1) => { const half = pins / 2; return p <= half ? p1 + p - 1 : 41 - p1 - (pins - p); };
 /** Placement prouvé : une puce validée utilise le même algorithme, le même boîtier et la même broche 1. */
 const placeSure = (c, all) => all.some(d => d.status === 'validee' && d.algo === c.algo && d.pins === c.pins && d.pin1 === c.pin1);
+/** Range les broches selon la position du levier. */
+function zifSide() {
+  const top = !!A().leverTop, zif = document.querySelector('.zif'); if (zif.dataset.lever === (top ? 'top' : 'bottom')) return;
+  zif.dataset.lever = top ? 'top' : 'bottom';
+  zifCols(top).forEach((ns, i) => $(i ? 'colR' : 'colL').append(...ns.map(n => zif.querySelector(`.slot[data-z="${n}"]`))));
+}
 let po = null;
 function renderZif() {
+  zifSide();
   const c = S.chip, pins = c?.pins || 0, p1 = c?.pin1 || 0, ok = pins > 0 && p1 > 0 && pins <= 40;
   po = pinoutOf(c);
   const used = new Set();
@@ -199,7 +209,7 @@ function renderZif() {
     s.querySelector('.num').style.visibility = A().zifNums ? '' : 'hidden';
     if (f) used.add(f); });
   const ic = $('ic'); ic.style.display = ok ? '' : 'none'; $('zifNone').style.display = c && !ok ? '' : 'none';
-  if (ok) { const half = pins / 2; ic.style.top = (ZIF_TOP + (p1 - 1) * PITCH - 4) + 'px'; ic.style.height = (half * PITCH + 3) + 'px';
+  if (ok) { const half = pins / 2; ic.style.top = icTop(pins, p1, !!A().leverTop) + 'px'; ic.style.height = (half * PITCH + 3) + 'px';
     ic.style.width = (pins > 20 ? 104 : 96) + 'px'; ic.style.marginLeft = -(pins > 20 ? 52 : 48) + 'px'; }
   $('icPkg').textContent = c?.package || ''; $('icName').textContent = shortName(c);
   $('zifInfo').textContent = ok ? `${c.package || 'DIP-' + pins} · ${p1}-${41 - p1}` : '';
@@ -1416,7 +1426,8 @@ const OPT = {
       { t: 'sel', k: 'sumType', l: 'Somme de contrôle', d: 'Affichée dans le bandeau et le journal (somme 16 bits = « Sum » de TopWin6).', choices: Object.entries(GCFile.SUMS).map(([k, v]) => [k, v[0]]) },
       tog('heat', 'Carte de chaleur', 'Fine bande à côté des pages : gris vide, violet zéros, bleu → rouge du plus régulier au plus aléatoire.')],
     'Datasheet': [tog('dsInternal', 'Ouvrir les datasheets PDF dans GravéoCraft', 'Sinon avec le lecteur PDF de Windows. Les pages web s\'ouvrent toujours dans le navigateur.')],
-    'ZIF': [tog('zifNums', 'Numéros des broches du ZIF', ''), tog('pinColors', 'Couleur des broches selon leur fonction', 'Blanc adresse, bleu masse, rouge alim, vert bus/données, jaune NC, violet contrôle.')],
+    'ZIF': [tog('leverTop', 'Levier en haut', 'Retourne le dessin d\'un demi-tour. Sans la coche, le levier est en bas, comme sur le TOP853 posé devant soi, prise USB au fond.'),
+      tog('zifNums', 'Numéros des broches du ZIF', ''), tog('pinColors', 'Couleur des broches selon leur fonction', 'Blanc adresse, bleu masse, rouge alim, vert bus/données, jaune NC, violet contrôle.')],
   } },
   files: { g: 'Application', n: 'Fichiers et dossiers', i: 'i-open', d: 'Emplacements et fichiers de configuration de GravéoCraft.', tabs: { 'Dossiers': [{ t: 'paths' }], 'Configuration': [{ t: 'cfg' }] } },
   log: { g: 'Application', n: 'Journal', i: 'i-panel', d: 'Conservation du journal.', tabs: { 'Journal': [num('logMax', 'Lignes conservées', 'Les plus anciennes sont oubliées au-delà.', 'lignes', 500, 100000)] } },

@@ -498,6 +498,16 @@ a.lnk:hover, .lnk:hover { text-decoration:underline; }
 .pg.on .pn { color:var(--acc); font-weight:700; }
 /* levier deux fois plus court */
 .lever .arm { height:75px; }
+/* le levier ouvert dépasse sur le côté : pas d'ascenseur horizontal pour ça */
+.views .v:has(.zifzone) { overflow-x:hidden; }
+/* levier en bas à droite : le support, l'encoche et le point de la broche 1 font un demi-tour */
+.zif[data-lever=bottom] { padding-top:16px; padding-bottom:48px; }
+.zifwrap:has(.zif[data-lever=bottom]) { padding-left:0; padding-right:26px; }
+.zif[data-lever=bottom] .lever { left:auto; right:-22px; top:auto; bottom:14px; flex-direction:column-reverse; transform-origin:50% calc(100% - 3px); }
+.zif[data-lever=bottom] .lever .knob { margin:0 0 -4px; }
+.zif[data-lever=bottom] .lever small { left:auto; right:-14px; top:auto; bottom:2px; }
+.zif[data-lever=bottom] .ic::before { top:auto; bottom:0; border-radius:10px 10px 0 0; }
+.zif[data-lever=bottom] .ic .p1 { top:auto; left:auto; bottom:8px; right:8px; }
 /* étape en cours */
 .job .steps .cur { color:var(--ink2); font-weight:600; margin-right:6px; }
 /* à propos */

@@ -235,6 +235,8 @@
   "Fine bande à côté des pages : gris vide, violet zéros, bleu → rouge du plus régulier au plus aléatoire.": "Thin strip next to the pages: grey empty, violet zeros, blue → red from most regular to most random.",
   "Ouvrir les datasheets PDF dans GravéoCraft": "Open PDF datasheets inside GravéoCraft",
   "Sinon avec le lecteur PDF de Windows. Les pages web s'ouvrent toujours dans le navigateur.": "Otherwise with the Windows PDF viewer. Web pages always open in the browser.",
+  "Levier en haut": "Lever at the top",
+  "Retourne le dessin d'un demi-tour. Sans la coche, le levier est en bas, comme sur le TOP853 posé devant soi, prise USB au fond.": "Turns the drawing half a turn. When unticked, the lever is at the bottom, as on the TOP853 in front of you with its USB socket at the back.",
   "Numéros des broches du ZIF": "ZIF pin numbers",
   "Couleur des broches selon leur fonction": "Pin colours by function",
   "Blanc adresse, bleu masse, rouge alim, vert bus/données, jaune NC, violet contrôle.": "White address, blue ground, red power, green bus/data, yellow NC, violet control.",
