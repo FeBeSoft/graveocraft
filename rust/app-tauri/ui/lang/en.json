@@ -787,6 +787,7 @@
   "Programmateur universel USB · support ZIF 40 broches": "USB universal programmer · 40-pin ZIF socket",
   "EEPROM série I²C 64 Kbit (8K × 8), adresse sur 2 octets, broche 7 = WP.": "64 Kbit I²C serial EEPROM (8K × 8), 2-byte address, pin 7 = WP.",
   "EEPROM série I²C 64 Kbit (8K × 8), pages de 64 octets, adresse sur 2 octets. Lue par TopWin6 comme une 24C64.": "64 Kbit I²C serial EEPROM (8K × 8), 64-byte pages, 2-byte address. Read by TopWin6 as a 24C64.",
+  "EPROM 512 Kbit (64K × 8), effaçable aux UV (fenêtre) ou OTP. Programmation sous VPP 12,75 V, appliqué sur la broche 22 (/OE).": "512 Kbit EPROM (64K × 8), UV erasable (window) or OTP. Programmed with VPP at 12.75 V, applied to pin 22 (/OE).",
   "EPROM 256 Kbit (32K × 8), effaçable aux UV (fenêtre) ou OTP. Programmation sous VPP 12,5 V (ou 21 V pour les anciennes, voir la référence).": "256 Kbit EPROM (32K × 8), UV-erasable (window) or OTP. Programmed with VPP at 12.5 V (or 21 V for old ones, see the reference).",
   "Brochage du mode « registered » ; à vérifier sur la datasheet.": "Pinout of the « registered » mode; to be checked in the datasheet.",
   "Brochage « standard » : certaines versions SOIC sont tournées.": "« Standard » pinout: some SOIC versions are rotated.",
