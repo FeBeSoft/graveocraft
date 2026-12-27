@@ -29,7 +29,7 @@ L'interface est indépendante du matériel : chaque programmateur est géré par
 
 <p align="center">
   <img src="images/capture.jpg" alt="Capture de GravéoCraft" width="800"><br>
-  <sub>La 0.1.0 bêta / The 0.1.0 beta</sub>
+  <sub>La 0.1.1 bêta / The 0.1.1 beta</sub>
 </p>
 
 ## Télécharger / Download
