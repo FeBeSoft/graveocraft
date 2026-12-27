@@ -247,7 +247,7 @@ fn table_a_memoires() {
         assert!(!t.trop && t.total == 1 << t.entrees.len());
         for tour in 0..40usize {
             for (k, i) in t.entrees.iter().enumerate().filter(|(_, i)| !n[**i].sortie) {
-                a.geste(Geste::Niveau(*i, (tour * 7 >> k) & 1 == 1));
+                a.geste(Geste::Niveau(*i, ((tour * 7) >> k) & 1 == 1));
             }
             let avant = a.geste(Geste::Niveau(usize::MAX, false));
             let cas = t.entrees.iter().fold(0, |c, i| c * 2 + usize::from(avant.v[*i] != n[*i].bas));

@@ -327,7 +327,7 @@ fn couvert(l: &[Cube], c: Cube) -> bool {
     if l.iter().any(|x| x.contient(c)) {
         return true;
     }
-    let Some(b) = l.iter().map(|x| x.soin & !c.soin).find(|m| *m != 0).map(|m| m & m.wrapping_neg()) else { return false };
+    let Some(b) = l.iter().map(|x| x.soin & !c.soin).find(|m| *m != 0).map(|m| m.isolate_lowest_one()) else { return false };
     couvert(&l, Cube { soin: c.soin | b, val: c.val }) && couvert(&l, Cube { soin: c.soin | b, val: c.val | b })
 }
 

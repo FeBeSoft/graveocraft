@@ -1033,7 +1033,10 @@ impl Contexte {
         let e = self.equation(q)?;
         for x in ns {
             // un groupe vaut pour toutes ses broches
-            let sig = match self.trouve(&x.nom, x.p) { Ok(Ref::Groupe(i)) => self.groupes[i].sig.clone(), _ => match { let r = self.broche(&x.nom, x.p); self.garde(r) } { Some(i) => vec![i], None => continue } };
+            let sig = match self.trouve(&x.nom, x.p) {
+                Ok(Ref::Groupe(i)) => self.groupes[i].sig.clone(),
+                _ => { let r = self.broche(&x.nom, x.p); let Some(i) = self.garde(r) else { continue }; vec![i] }
+            };
             for i in sig {
                 let nom = self.signaux[i].nom.clone();
                 let Some(o) = self.sorties.iter_mut().find(|o| o.s == i) else {
