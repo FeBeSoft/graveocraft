@@ -15,6 +15,8 @@ pub enum Model {
     Sram,
     Mcs51,
     Microwire,
+    Gal16,
+    Gal20,
 }
 
 pub struct Firmware {
@@ -50,6 +52,10 @@ pub struct Firmware {
     dout: Option<(usize, u8)>,
     do_level: bool,
     wren: bool,
+    /// GAL : ports 11, 12 et 13, lignes demandées, registre de sortie et sa position
+    ports: [u8; 3],
+    pub rows: Vec<u8>,
+    shift: (Vec<bool>, usize),
 }
 
 impl Firmware {
@@ -59,11 +65,13 @@ impl Firmware {
             (Model::Flash | Model::Sram, _) => [0xf0, 0xff, 0xff, 0xff, 0x0f],
             (Model::Mcs51, _) => [0x00, 0xfc, 0xff, 0x3f, 0x00],
             (Model::Microwire, _) => [0; 5],
+            (Model::Gal16, _) => [0x00, 0xfc, 0xff, 0x3f, 0x00],
+            (Model::Gal20, _) => [0x00, 0xff, 0xff, 0xff, 0x00],
         };
         Firmware {
             model, mem, contacts, weak: vec![], stubborn: 0, vpp_pins: [false; 41], long_pulse: false, power_ok: true, faults: vec![], replies: vec![], written: 0, pins: [true; 41], low: 0, latch: 0,
             dir: 0, vcc: 0, vcc_volts: 50, vpp: 0, vpp_volts: 0, pulse: false, buf: vec![], out: vec![], unlock: vec![], addr51: 0, bits: vec![],
-            dout: None, do_level: true, wren: false,
+            dout: None, do_level: true, wren: false, ports: [0; 3], rows: vec![], shift: (vec![], 0),
         }
     }
     fn addr_pins(&self) -> &'static [usize] {
@@ -90,7 +98,8 @@ impl Firmware {
     }
     fn vcc_pin(&self) -> u8 {
         match self.model {
-            Model::Mcs51 => 30,
+            Model::Mcs51 | Model::Gal16 => 30,
+            Model::Gal20 => 32,
             Model::Eprom | Model::W27 | Model::Eeprom => 34,
             Model::Sram if self.mem.len() == 32768 => 34,
             _ => 36,
@@ -141,6 +150,33 @@ impl Firmware {
             }
             self.unlock.clear();
         }
+    }
+    /// Sortie série de la GAL : à 1 hors du mode lecture (VCC, puis 12 ou 14 V sur la broche de programmation).
+    fn gal_level(&self) -> bool {
+        self.shift.0.get(self.shift.1).copied().unwrap_or(true)
+    }
+    fn gal_strobe(&mut self) {
+        let [a, b, c] = self.ports.map(usize::from);
+        let (ready, row, w) = if self.model == Model::Gal16 {
+            (self.vpp == 12 && self.vpp_volts == 120, (a >> 4) << 1 | (c >> 2 & 1) | (b & 1) << 5, 32)
+        } else {
+            (self.vpp == 10 && self.vpp_volts == 140, (a >> 2 & 7) << 1 | (a >> 7) << 4 | (c >> 3 & 1) | (b & 1) << 5, 40)
+        };
+        if !ready || !self.on() {
+            return self.faults.push("GAL lue hors tension".into());
+        }
+        let base = w * 64;
+        let fuses: Vec<usize> = match row {
+            r if r < w => (0..64).map(|k| k * w + r).collect(),
+            r if r == w => (base + 8..base + 72).collect(),
+            60 => {
+                let (xor, ac1, ptd) = (base, base + 72, base + 80);
+                (xor..xor + 4).chain([base + 145]).chain(ac1..ac1 + 4).chain(ptd..ptd + 64).chain(ac1 + 4..ac1 + 8).chain([base + 144]).chain(xor + 4..xor + 8).collect()
+            }
+            r => return self.faults.push(format!("ligne {r} interdite")),
+        };
+        self.rows.push(row as u8);
+        self.shift = (fuses.iter().map(|f| self.mem[f / 8] >> (f % 8) & 1 == 1).collect(), 0);
     }
     fn pin(&mut self, p: usize, v: bool) {
         let old = std::mem::replace(&mut self.pins[p], v);
@@ -213,6 +249,7 @@ impl Firmware {
                     self.wire_clock();
                 }
             }
+            Model::Gal16 | Model::Gal20 if p == 18 && rise => self.shift.1 += 1,
             _ => {}
         }
     }
@@ -289,13 +326,26 @@ impl Firmware {
             }
             0x03 => {
                 // broches du bus de données ; la 93C66 répond sur ZIF 18
-                let level = |p: usize| if p == 18 && self.model == Model::Microwire { self.do_level } else { self.pins[p] };
+                let level = |p: usize| match (self.model, p) {
+                    (Model::Microwire, 18) => self.do_level,
+                    (Model::Gal16, 22) | (Model::Gal20, 23) => self.gal_level(),
+                    _ => self.pins[p],
+                };
                 let v = [17, 18, 19, 21, 22, 23, 24, 25].iter().enumerate().map(|(i, &p)| u8::from(level(p)) << i).sum();
                 self.buf.push(if self.model == Model::W27 { self.data_out() } else { v });
             }
             0x25 => {
                 let v = if self.on() && self.pins[11] { self.mem[self.addr51 % self.mem.len()] } else { 0xff };
                 self.buf.push(v);
+            }
+            0x11..=0x13 if matches!(self.model, Model::Gal16 | Model::Gal20) => {
+                let old = std::mem::replace(&mut self.ports[c[0] as usize - 0x11], c[1]);
+                if c[0] == 0x12 {
+                    self.pins[18] = c[1] & 2 != 0; // l'horloge est aussi sur ce port
+                    if old & 8 != 0 && c[1] & 8 == 0 {
+                        self.gal_strobe();
+                    }
+                }
             }
             0x11 => self.low = c[1].reverse_bits(),
             0x12 | 0x26 => self.latch = c[1],
@@ -437,9 +487,10 @@ mod captures {
             if o + len > real.len() {
                 break;
             }
-            // 03 : seule la broche DO compte
-            let same = if model == Model::Microwire && valid.len() == 8 {
-                valid.iter().zip(&real[o..]).all(|(a, b)| a & 2 == b & 2)
+            // 03 : seule la broche de données compte
+            let data = match model { Model::Microwire => (8, 2), Model::Gal16 => (18, 0x10), Model::Gal20 => (18, 0x20), _ => (usize::MAX, 0) };
+            let same = if valid.len() >= data.0 {
+                valid.iter().zip(&real[o..]).all(|(a, b)| a & data.1 == b & data.1)
             } else {
                 valid[..] == real[o..o + valid.len()]
             };
@@ -452,6 +503,36 @@ mod captures {
         println!("{file} : {compared} octets de réponse identiques, fautes {:?}", &f.faults[..f.faults.len().min(3)]);
         assert!(compared >= 5);
         f
+    }
+
+    /// Fusibles d'un fichier JEDEC, le premier dans le bit 0 du premier octet.
+    fn jed(path: &std::path::Path) -> Vec<u8> {
+        let mut m = vec![];
+        for l in std::fs::read_to_string(path).unwrap().lines().filter(|l| l.starts_with('L')) {
+            let (a, bits) = l[1..].trim_end_matches('*').split_once(' ').unwrap();
+            for (k, _) in bits.bytes().enumerate().filter(|b| b.1 == b'1') {
+                let f = a.parse::<usize>().unwrap() + k;
+                m.resize(m.len().max(f / 8 + 1), 0);
+                m[f / 8] |= 1 << (f % 8);
+            }
+        }
+        m
+    }
+
+    /// L'ATF16V8B de Manu : la capture et le .jed de TopWin6 disent la même chose, et le pilote la relit pareil.
+    #[test]
+    #[ignore = "demande les captures USB (GC_CAPTURES)"]
+    fn topwin_reads_the_same_atf16v8b() {
+        let root = std::env::var("GC_CAPTURES").expect("GC_CAPTURES");
+        let mut want = jed(&std::path::Path::new(&root).join("13_ATF16V8B/contenu_initial.JED"));
+        want.resize(275, 0);
+        let f = replay(&root, "13_ATF16V8B/01_lecture.pcap", Model::Gal16, want.clone(), [0x00, 0xfc, 0xff, 0x3f, 0x00]);
+        assert_eq!((f.faults.len(), f.rows.len()), (0, 34));
+        assert_eq!(crate::checksum(&want[..272]), 0x1291, "somme du .jed, où TopWin6 oublie la dernière ligne");
+        let (sim, mut dev) = Sim::new(Model::Gal16, want.clone());
+        assert!(crate::gal::read(&mut dev, crate::gal::ATF16V8B, |_| {}, |_, _| {}).unwrap() == want);
+        assert_eq!(sim.get().rows, f.rows, "mêmes lignes, même ordre que TopWin6");
+        sim.assert_clean();
     }
 
     /// À lancer avec GC_CAPTURES = dossier des captures TopWin6 du 26/12/2026.

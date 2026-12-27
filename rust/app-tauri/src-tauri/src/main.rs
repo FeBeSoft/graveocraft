@@ -369,6 +369,7 @@ async fn save_file(app: AppHandle, state: State<'_, AppState>, name: String, byt
     let (dir, ext): (&Path, &[&str]) = match kind.as_deref() {
         Some("log") => (&state.paths.logs, &["txt", "log"]),
         Some("hex") => (&state.paths.documents, &["hex"]),
+        Some("jed") => (&state.paths.documents, &["jed"]),
         Some("gci") | Some("gcimg") => (&state.paths.documents, &["gci"]),
         Some("gcp") => (&state.paths.documents, &["gcp"]),
         Some("txt") => (&state.paths.documents, &["txt", "c", "h"]),

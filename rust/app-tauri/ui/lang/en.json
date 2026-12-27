@@ -339,6 +339,13 @@
   "Coller": "Paste",
   "Binaire (.bin)": "Binary (.bin)",
   "Intel HEX (.hex)": "Intel HEX (.hex)",
+  "JEDEC (.jed)": "JEDEC (.jed)",
+  "un fichier .jed ne va que dans une GAL": "a .jed file only fits a GAL",
+  "aucun fusible dans ce fichier": "no fuse in this file",
+  "somme de contrôle incorrecte, fichier abîmé ?": "wrong checksum, damaged file?",
+  "tension de lecture coupée": "read voltage off",
+  "Tous les fusibles sont à 1 : la GAL est vierge ou protégée en lecture": "All fuses are 1: the GAL is blank or read-protected",
+  "cette GAL ne peut être que lue pour l'instant": "this GAL can only be read for now",
   "Tableau C (.c)": "C array (.c)",
   "Image GravéoCraft (.gci)": "GravéoCraft image (.gci)",
   "Image GravéoCraft": "GravéoCraft image",
@@ -771,6 +778,11 @@
   "Sur les 24C01/02 anciennes, WP peut être NC.": "On older 24C01/02 chips, WP may be NC."
  },
  "patterns": {
+  "{0} : fichier illisible ({1})": "{0}: unreadable file ({1})",
+  "{0} fusibles, la puce choisie en a {1}": "{0} fuses, the selected chip has {1}",
+  "fusible {0} en trop, la puce choisie en a {1}": "fuse {0} is out of range, the selected chip has {1}",
+  "{0} V sur la broche {1}": "{0} V on pin {1}",
+  "{0} : taille ou tension de lecture inconnue": "{0}: unknown size or read voltage",
   "Broche {0} · {1} · {2}": "Pin {0} · {1} · {2}",
   "{0} · broche 1 en ZIF {1}": "{0} · pin 1 at ZIF {1}",
   "sur la sélection ou l'octet courant · enregistrés dans le projet et l'image .{0}": "on the selection or the current byte · saved in the project and the .{0} image",
@@ -1038,7 +1050,7 @@
   ],
   "barre": [
    "Toolbar",
-   "<table><tr><td>Open [[Ctrl O]]</td><td>Loads a .bin or Intel .hex file into the buffer, at the chip size. Also opens .gci images and .gcp projects.</td></tr><tr><td>Save [[Ctrl S]]</td><td>Rewrites the opened file. The small arrow on the right: save as (.bin, .hex), GravéoCraft image (.gci: chip, programmer, bookmarks and data in one file), project (.gcp).</td></tr><tr><td>Compare</td><td>Compares the buffer with a file, in a window.</td></tr><tr><td>Identify [[F2]]</td><td>Looks for the inserted chip (I²C EEPROM for now).</td></tr><tr><td>Read [[F5]]</td><td>Chip → buffer, shown live.</td></tr><tr><td>Blank? [[F6]]</td><td>Checks that the chip holds only FF.</td></tr><tr><td>Erase [[F7]]</td><td>Writes FF everywhere (EEPROM); an EPROM is erased with UV light, except the W27C512, erased by the programmer.</td></tr><tr><td>Program [[F8]]</td><td>Buffer → chip, then verification if the option is on.</td></tr><tr><td>Verify [[F9]]</td><td>Reads the chip back and compares it with the buffer.</td></tr><tr><td>Auto [[F10]]</td><td>Program then verify.</td></tr><tr><td>Fill, Go to [[Ctrl G]], Find [[Ctrl F]]</td><td>Buffer tools. Find accepts bytes (DE AD), a C array or quoted text.</td></tr></table><p>Greyed buttons are not available: programmer not connected, or operation not supported yet for this chip.</p>"
+   "<table><tr><td>Open [[Ctrl O]]</td><td>Loads a .bin, Intel .hex or .jed file (JEDEC, for GALs) into the buffer, at the chip size. Also opens .gci images and .gcp projects.</td></tr><tr><td>Save [[Ctrl S]]</td><td>Rewrites the opened file. The small arrow on the right: save as (.bin, .hex, or .jed for a GAL), GravéoCraft image (.gci: chip, programmer, bookmarks and data in one file), project (.gcp).</td></tr><tr><td>Compare</td><td>Compares the buffer with a file, in a window.</td></tr><tr><td>Identify [[F2]]</td><td>Looks for the inserted chip (I²C EEPROM for now).</td></tr><tr><td>Read [[F5]]</td><td>Chip → buffer, shown live.</td></tr><tr><td>Blank? [[F6]]</td><td>Checks that the chip holds only FF.</td></tr><tr><td>Erase [[F7]]</td><td>Writes FF everywhere (EEPROM); an EPROM is erased with UV light, except the W27C512, erased by the programmer.</td></tr><tr><td>Program [[F8]]</td><td>Buffer → chip, then verification if the option is on.</td></tr><tr><td>Verify [[F9]]</td><td>Reads the chip back and compares it with the buffer.</td></tr><tr><td>Auto [[F10]]</td><td>Program then verify.</td></tr><tr><td>Fill, Go to [[Ctrl G]], Find [[Ctrl F]]</td><td>Buffer tools. Find accepts bytes (DE AD), a C array or quoted text.</td></tr></table><p>Greyed buttons are not available: programmer not connected, or operation not supported yet for this chip.</p>"
   ],
   "operations": [
    "Current operation",

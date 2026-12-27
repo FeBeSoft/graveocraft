@@ -597,10 +597,10 @@ const confirmOp = async (title, message, ok = 'Continuer') => !A().confirm || (a
 /* ===================== fichiers ===================== */
 const IMG_EXT = 'gci';   // image GravéoCraft (.gcimg accepté à l'ouverture, ancien nom)
 const isImg = n => /\.(gci|gcimg)$/i.test(n);
-const OPEN_FILTERS = [['Images mémoire et projets', ['gci', 'gcp', 'bin', 'hex', 'ihx', 'rom', 'eep', 'gcimg']], ['Image GravéoCraft (.gci)', ['gci', 'gcimg']], ['Projet GravéoCraft (.gcp)', ['gcp']], ['Configuration (.json)', ['json']], ['Tous les fichiers', ['*']]];
+const OPEN_FILTERS = [['Images mémoire et projets', ['gci', 'gcp', 'bin', 'hex', 'ihx', 'jed', 'rom', 'eep', 'gcimg']], ['Image GravéoCraft (.gci)', ['gci', 'gcimg']], ['Projet GravéoCraft (.gcp)', ['gcp']], ['Configuration (.json)', ['json']], ['Tous les fichiers', ['*']]];
 /** Note un refus d'ouverture au journal et le rend, pour l'afficher dans la fenêtre d'ouverture. */
 const refuse = (kind, msg) => { log(kind, msg); return msg; };
-const SAVE_LABELS = { log: 'Journal', hex: 'Intel HEX', gci: 'Image GravéoCraft', gcp: 'Projet GravéoCraft', txt: 'Texte', json: 'Configuration' };
+const SAVE_LABELS = { log: 'Journal', hex: 'Intel HEX', jed: 'JEDEC', gci: 'Image GravéoCraft', gcp: 'Projet GravéoCraft', txt: 'Texte', json: 'Configuration' };
 async function cmdOpen() {
   await openWith('Ouvrir un fichier, une image ou un projet', (f, bytes) => /\.gcp$/i.test(f.name) ? openProject(f.path, bytes) : loadIntoBuffer(f.name, f.path, bytes));
 }
@@ -622,9 +622,9 @@ async function loadIntoBuffer(name, path, bytes) {
     return renderAll();
   }
   if (!S.size) return refuse('warn', 'Choisis d\'abord une puce : sa taille dimensionne le tampon.');
-  const r = GCFile.loadImage(name, bytes, S.size);
+  let r; try { r = GCFile.loadImage(name, bytes, S.size); } catch (e) { return refuse('err', `${name} : fichier illisible (${tr(e.message || String(e))})`); }
   change(0, r.data, `ouverture de ${name}`);
-  S.bufName = name; S.bufPath = path; S.bufKind = /\.(hex|ihx)$/i.test(name) ? 'hex' : 'bin'; S.modified = false; S.cmp = null;
+  S.bufName = name; S.bufPath = path; S.bufKind = /\.(hex|ihx)$/i.test(name) ? 'hex' : /\.jed$/i.test(name) ? 'jed' : 'bin'; S.modified = false; S.cmp = null;
   log(r.total > S.size ? 'warn' : 'info', `Fichier ${name} chargé : ${r.total} octets${r.total > S.size ? `, tronqué à ${S.size}` : r.total < S.size ? ', complété par FF' : ''} - ${sumStr(S.buf)}`);
   renderAll();
 }
@@ -632,6 +632,7 @@ const chipMeta = () => S.chip ? { key: S.chip.key, name: S.chip.name, maker: S.c
 /** Contenu du fichier selon son format. */
 function encodeBuf(kind, notes = '') {
   if (kind === 'hex') return new TextEncoder().encode(GCFile.toIntelHex(S.buf));
+  if (kind === 'jed' && GCFile.jedecSize(S.size)) return new TextEncoder().encode(GCFile.toJed(S.buf, S.chip.name));
   if (kind === 'gci' || kind === 'gcimg') return new TextEncoder().encode(GCFile.makeImage({
     app: { name: 'GraveoCraft', version: S.boot.version },
     programmer: { id: S.drv?.id, name: S.drv?.name, driver: S.drv?.version, firmware: S.ident?.version || null },
@@ -649,7 +650,7 @@ async function cmdSave() {
 }
 async function cmdSaveAs() {
   if (!S.size) return;
-  const kind = await dialog({ title: 'Enregistrer sous', message: `${S.size.toLocaleString('fr-FR')} octets · ${esc(S.chip?.name || '')}`, buttons: [['Annuler', null], ['Intel HEX (.hex)', 'hex'], ['Binaire (.bin)', 'bin'], [`Image GravéoCraft (.${IMG_EXT})`, IMG_EXT]] });
+  const kind = await dialog({ title: 'Enregistrer sous', message: `${S.size.toLocaleString('fr-FR')} octets · ${esc(S.chip?.name || '')}`, buttons: [['Annuler', null], GCFile.jedecSize(S.size) ? ['JEDEC (.jed)', 'jed'] : ['Intel HEX (.hex)', 'hex'], ['Binaire (.bin)', 'bin'], [`Image GravéoCraft (.${IMG_EXT})`, IMG_EXT]] });
   if (kind) await saveKind(kind);
 }
 async function saveKind(kind) {
@@ -1619,8 +1620,8 @@ $('cfgProg').onclick = () => { sheetOpen(false); openOpt('drv:' + S.drv.id); };
 const HELP = {
   demarrage: ['Premiers pas', `<p>1. Branche le programmateur : GravéoCraft s'y connecte au démarrage (pastille à droite de la barre d'icônes).<br>2. Choisis la puce dans la <b>bibliothèque</b> à gauche (ou ${kb('Ctrl K')}).<br>3. Place-la dans le <b>ZIF</b> comme indiqué à droite, encoche vers le levier, puis ferme le levier.<br>4. <b>Lire</b> copie la puce dans le tampon ; <b>Programmer</b> écrit le tampon dans la puce.</p><p>Appuie sur ${kb('F1')} au-dessus d'une zone pour avoir l'aide de cette zone.</p>`],
   barre: ['Barre d\'outils', `<table>
-    <tr><td>Ouvrir ${kb('Ctrl O')}</td><td>Charge un fichier .bin ou .hex (Intel) dans le tampon, à la taille de la puce.</td></tr>
-    <tr><td>Enregistrer ${kb('Ctrl S')}</td><td>Réécrit le fichier ouvert. La petite flèche à droite : enregistrer sous (.bin, .hex), image GravéoCraft (.gci : puce, programmateur, signets et données dans un seul fichier), projet (.gcp).</td></tr>
+    <tr><td>Ouvrir ${kb('Ctrl O')}</td><td>Charge un fichier .bin, .hex (Intel) ou .jed (JEDEC, pour les GAL) dans le tampon, à la taille de la puce.</td></tr>
+    <tr><td>Enregistrer ${kb('Ctrl S')}</td><td>Réécrit le fichier ouvert. La petite flèche à droite : enregistrer sous (.bin, .hex, ou .jed pour une GAL), image GravéoCraft (.gci : puce, programmateur, signets et données dans un seul fichier), projet (.gcp).</td></tr>
     <tr><td>Ouvrir ${kb('Ctrl O')}</td><td>Accepte aussi les images .gci et les projets .gcp.</td></tr>
     <tr><td>Comparer</td><td>Compare le tampon avec un fichier, dans une fenêtre.</td></tr>
     <tr><td>Identifier ${kb('F2')}</td><td>Cherche la puce présente (EEPROM I²C pour l'instant).</td></tr>

@@ -42,12 +42,47 @@
     return lines.join('\r\n') + '\r\n';
   }
 
-  /** Charge un fichier (.hex ou binaire) dans un tampon de `size` octets. */
+  /* ---------- JEDEC (.jed) : fusibles des GAL, le fusible 0 dans le bit 0 du premier octet ---------- */
+  const JEDEC = { 275: { fuses: 2194, pins: 20, width: 32 }, 339: { fuses: 2706, pins: 24, width: 40 } };
+  const jedecSize = size => size in JEDEC;
+  const hex4 = v => v.toString(16).toUpperCase().padStart(4, '0');
+  function toJed(data, name) {
+    const g = JEDEC[data.length], l = [`\x02GraveoCraft - ${name}*`, `QP${g.pins}*`, `QF${g.fuses}*`, 'G0*', 'F0*'];
+    // la matrice, puis polarités, signature, AC1, termes actifs, SYN et AC0
+    const parts = [...Array(64).fill(g.width), 8, 64, 8, 64, 1, 1];
+    let f = 0;
+    for (const n of parts) { let s = ''; for (let k = 0; k < n; k++, f++) s += data[f >> 3] >> (f & 7) & 1; l.push(`L${String(f - n).padStart(4, '0')} ${s}*`); }
+    const text = l.join('\r\n') + `\r\nC${hex4(checksum(data))}*\r\n\x03`;
+    return text + hex4([...text].reduce((s, c) => s + c.charCodeAt(0), 0) & 0xffff);
+  }
+  function parseJed(text, size) {
+    const g = JEDEC[size]; if (!g) throw new Error('un fichier .jed ne va que dans une GAL');
+    const fields = text.split('*').map(x => x.trim()), get = re => fields.map(x => re.exec(x)).find(Boolean)?.[1];
+    const qf = get(/^QF(\d+)$/), sum = get(/^C([0-9A-F]{4})$/i), data = new Uint8Array(size);
+    if (qf && +qf !== g.fuses) throw new Error(`${qf} fusibles, la puce choisie en a ${g.fuses}`);
+    if (get(/^F([01])$/) === '1') for (let f = 0; f < g.fuses; f++) data[f >> 3] |= 1 << (f & 7);
+    let used = 0;
+    for (const x of fields) {
+      const m = /^L(\d+)\s+([01\s]+)$/.exec(x); if (!m) continue;
+      let f = +m[1];
+      for (const c of m[2].replace(/\s/g, '')) {
+        if (f >= g.fuses) throw new Error(`fusible ${f} en trop, la puce choisie en a ${g.fuses}`);
+        data[f >> 3] = data[f >> 3] & ~(1 << (f & 7)) | (c === '1' ? 1 << (f & 7) : 0); f++; used++;
+      }
+    }
+    if (!used) throw new Error('aucun fusible dans ce fichier');
+    // TopWin6 ne compte que les lignes complètes de 32 fusibles
+    if (sum && ![data, data.subarray(0, (g.fuses >> 5) * 4)].some(d => checksum(d) === parseInt(sum, 16))) throw new Error('somme de contrôle incorrecte, fichier abîmé ?');
+    return { data, used, total: size };
+  }
+
+  /** Charge un fichier (.hex, .jed ou binaire) dans un tampon de `size` octets. */
   function loadImage(name, bytes, size) {
     if (/\.(hex|ihx)$/i.test(name)) {
       const r = parseIntelHex(new TextDecoder().decode(bytes), size);
       return { data: r.data, used: r.used, total: r.max };
     }
+    if (/\.jed$/i.test(name)) return parseJed(new TextDecoder().decode(bytes), size);
     const data = new Uint8Array(size).fill(0xff);
     data.set(bytes.slice(0, size));
     return { data, used: Math.min(bytes.length, size), total: bytes.length };
@@ -140,5 +175,5 @@
     return j;
   }
 
-  window.GCFile = { parseIntelHex, toIntelHex, loadImage, checksum, crc32, crc16, md5, sum8, SUMS, digest, entropy, format, parseBytes, b64, makeImage, parseImage, makeProject, parseProject };
+  window.GCFile = { parseIntelHex, toIntelHex, toJed, jedecSize, loadImage, checksum, crc32, crc16, md5, sum8, SUMS, digest, entropy, format, parseBytes, b64, makeImage, parseImage, makeProject, parseProject };
 })();
