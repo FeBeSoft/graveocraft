@@ -37,8 +37,6 @@ enum Engine {
     Gal(gal::Chip),
 }
 
-const READ_ONLY: &str = "cette GAL ne peut être que lue pour l'instant";
-
 fn engine(d: &DeviceDef) -> Result<Engine, String> {
     let parallel = |kind| Ok(Engine::Parallel(parallel::Chip { kind, size: d.size }));
     match d.param("engine") {
@@ -260,7 +258,7 @@ impl Driver for Top853Driver {
                     Engine::Parallel(c) => parallel::write(dev, c, data, &addrs, prog),
                     Engine::Mcs51(size) => mcs51::write(dev, size, data, &addrs, prog),
                     Engine::Microwire => microwire::write(dev, data, &addrs, prog),
-                    Engine::Gal(_) => return Err(READ_ONLY.into()),
+                    Engine::Gal(c) => gal::write(dev, c, data, &addrs, prog),
                 }
                 .map_err(|e| e.to_string())?;
                 Ok(Vec::new())
@@ -275,7 +273,7 @@ impl Driver for Top853Driver {
                     Engine::Parallel(c) => parallel::erase(dev, c, prog),
                     Engine::Mcs51(size) => mcs51::erase(dev, size, prog),
                     Engine::Microwire => microwire::erase(dev, prog),
-                    Engine::Gal(_) => return Err(READ_ONLY.into()),
+                    Engine::Gal(c) => gal::erase(dev, c, prog),
                 }
                 .map_err(|e| e.to_string())?;
                 Ok(Vec::new())
@@ -339,7 +337,7 @@ mod tests {
                 },
             };
             assert_eq!((d.pins, d.pin1), place, "{}", d.key);
-            assert!(d.can("read") && d.can("write") != matches!(e, Engine::Gal(_)) && d.status != "a_venir", "{}", d.key);
+            assert!(d.can("read") && d.can("write") != matches!(e, Engine::Gal(c) if !c.writable()) && d.status != "a_venir", "{}", d.key);
         }
     }
 
@@ -356,14 +354,14 @@ mod tests {
             ("STAND_62256_32Kx8", "read|write|verify"),
             ("STAND_628128_128Kx8", "read|write|verify"),
             ("STAND_628512_512Kx8", "read|write|verify"),
-            ("ATMEL_ATF16V8B", "read|verify"),
+            ("ATMEL_ATF16V8B", "read|write|erase|blank|verify"),
             ("LATTICE_GAL20V8B", "read|verify"),
         ] {
             assert_eq!(find(key).unwrap().ops.join("|"), ops, "{key}");
         }
         assert!(matches!(engine(find("ATMEL_ATF16V8B").unwrap()), Ok(Engine::Gal(gal::ATF16V8B))));
         assert!(matches!(engine(find("LATTICE_GAL20V8B").unwrap()), Ok(Engine::Gal(gal::GAL20V8B))));
-        assert!(device_for("ATMEL_ATF16V8B", "write").is_err() && device_for("ATMEL_ATF16V8B", "erase").is_err(), "GAL en lecture seule");
+        assert!(device_for("LATTICE_GAL20V8B", "write").is_err() && device_for("LATTICE_GAL20V8B", "erase").is_err(), "écriture jamais relevée");
         assert!(device_for("AMD_Am27C256_12_75V", "erase").is_err(), "une EPROM ne s'efface qu'aux UV");
     }
 }

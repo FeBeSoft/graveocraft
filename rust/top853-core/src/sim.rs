@@ -56,6 +56,10 @@ pub struct Firmware {
     ports: [u8; 3],
     pub rows: Vec<u8>,
     shift: (Vec<bool>, usize),
+    /// GAL : bits entrés par SDIN, attentes de 10 ms pendant l'impulsion, impulsions reçues (ligne, bits, attentes)
+    sdin: Vec<bool>,
+    ticks: u32,
+    pub pulses: Vec<(usize, Vec<bool>, u32)>,
 }
 
 impl Firmware {
@@ -72,6 +76,7 @@ impl Firmware {
             model, mem, contacts, weak: vec![], stubborn: 0, vpp_pins: [false; 41], long_pulse: false, power_ok: true, faults: vec![], replies: vec![], written: 0, pins: [true; 41], low: 0, latch: 0,
             dir: 0, vcc: 0, vcc_volts: 50, vpp: 0, vpp_volts: 0, pulse: false, buf: vec![], out: vec![], unlock: vec![], addr51: 0, bits: vec![],
             dout: None, do_level: true, wren: false, ports: [0; 3], rows: vec![], shift: (vec![], 0),
+            sdin: vec![], ticks: 0, pulses: vec![],
         }
     }
     fn addr_pins(&self) -> &'static [usize] {
@@ -163,9 +168,17 @@ impl Firmware {
             (self.vpp == 10 && self.vpp_volts == 140, (a >> 2 & 7) << 1 | (a >> 7) << 4 | (c >> 3 & 1) | (b & 1) << 5, 40)
         };
         if !ready || !self.on() {
-            return self.faults.push("GAL lue hors tension".into());
+            return self.faults.push("GAL lue ou écrite hors tension".into());
         }
         let base = w * 64;
+        // P/V à 1 : programmation ; la ligne 63 efface tout
+        let burn = self.model == Model::Gal16 && b & 4 != 0;
+        if burn && row == 63 && self.pins[19] {
+            self.pulses.push((row, vec![], self.ticks));
+            if self.stubborn > 0 { self.stubborn -= 1 } else { self.mem.fill(0xff) }
+            *self.mem.last_mut().unwrap() &= 3;
+            return;
+        }
         let fuses: Vec<usize> = match row {
             r if r < w => (0..64).map(|k| k * w + r).collect(),
             r if r == w => (base + 8..base + 72).collect(),
@@ -175,6 +188,17 @@ impl Firmware {
             }
             r => return self.faults.push(format!("ligne {r} interdite")),
         };
+        if burn {
+            let bits = self.sdin.split_off(self.sdin.len().saturating_sub(fuses.len()));
+            self.pulses.push((row, bits.clone(), self.ticks));
+            if self.weak.iter().any(|w| w.0 == row) {
+                return;
+            }
+            for (f, _) in fuses.iter().zip(bits).filter(|(_, b)| !b) {
+                self.mem[f / 8] &= !(1 << (f % 8));
+            }
+            return;
+        }
         self.rows.push(row as u8);
         self.shift = (fuses.iter().map(|f| self.mem[f / 8] >> (f % 8) & 1 == 1).collect(), 0);
     }
@@ -249,7 +273,12 @@ impl Firmware {
                     self.wire_clock();
                 }
             }
-            Model::Gal16 | Model::Gal20 if p == 18 && rise => self.shift.1 += 1,
+            Model::Gal16 | Model::Gal20 if p == 18 && rise => {
+                self.shift.1 += 1;
+                self.sdin.push(self.pins[19]);
+            }
+            Model::Gal16 if p == 21 && fall => self.ticks = 0,
+            Model::Gal16 if p == 21 && rise => self.gal_strobe(),
             _ => {}
         }
     }
@@ -340,13 +369,18 @@ impl Firmware {
             }
             0x11..=0x13 if matches!(self.model, Model::Gal16 | Model::Gal20) => {
                 let old = std::mem::replace(&mut self.ports[c[0] as usize - 0x11], c[1]);
+                if c[0] == 0x13 && self.model == Model::Gal16 {
+                    self.pins[19] = c[1] & 8 != 0;
+                }
                 if c[0] == 0x12 {
                     self.pins[18] = c[1] & 2 != 0; // l'horloge est aussi sur ce port
+                    self.pins[21] = c[1] & 8 != 0;
                     if old & 8 != 0 && c[1] & 8 == 0 {
                         self.gal_strobe();
                     }
                 }
             }
+            0x1b => self.ticks += 1,
             0x11 => self.low = c[1].reverse_bits(),
             0x12 | 0x26 => self.latch = c[1],
             0x19 => self.pulse = true,
@@ -532,6 +566,21 @@ mod captures {
         let (sim, mut dev) = Sim::new(Model::Gal16, want.clone());
         assert!(crate::gal::read(&mut dev, crate::gal::ATF16V8B, |_| {}, |_, _| {}).unwrap() == want);
         assert_eq!(sim.get().rows, f.rows, "mêmes lignes, même ordre que TopWin6");
+        sim.assert_clean();
+
+        // effacement et programmation : mêmes lignes, mêmes bits, mêmes durées d'impulsion que TopWin6
+        let contacts = [0x00, 0xfc, 0xff, 0x3f, 0x00];
+        let erased = replay(&root, "13_ATF16V8B/03_effacement.pcap", Model::Gal16, want.clone(), contacts);
+        let written = replay(&root, "13_ATF16V8B/04_programmation.pcap", Model::Gal16, erased.mem.clone(), contacts);
+        // TopWin6 relit une fois la configuration avec le 12 V coupé, avant de tout remettre sous tension
+        assert_eq!((erased.faults.len(), written.faults.len()), (1, 0));
+        assert!(erased.mem[..274].iter().all(|&b| b == 0xff) && written.mem == want);
+        let (sim, mut dev) = Sim::new(Model::Gal16, want.clone());
+        crate::gal::erase(&mut dev, crate::gal::ATF16V8B, |_| {}).unwrap();
+        assert_eq!(sim.get().pulses, erased.pulses);
+        sim.get().pulses.clear();
+        crate::gal::write(&mut dev, crate::gal::ATF16V8B, &want, &(0..275).collect::<Vec<_>>(), |_| {}).unwrap();
+        assert_eq!(sim.get().pulses, written.pulses);
         sim.assert_clean();
     }
 

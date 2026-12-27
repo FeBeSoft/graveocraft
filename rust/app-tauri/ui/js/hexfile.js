@@ -45,6 +45,10 @@
   /* ---------- JEDEC (.jed) : fusibles des GAL, le fusible 0 dans le bit 0 du premier octet ---------- */
   const JEDEC = { 275: { fuses: 2194, pins: 20, width: 32 }, 339: { fuses: 2706, pins: 24, width: 40 } };
   const jedecSize = size => size in JEDEC;
+  /** Met à 0 les bits du dernier octet qui ne sont pas des fusibles ; sans effet sur une mémoire. */
+  const trim = d => { const g = JEDEC[d.length]; if (g) d[d.length - 1] &= (1 << (g.fuses & 7)) - 1; return d; };
+  /** Contenu d'une puce vierge. */
+  const blank = size => trim(new Uint8Array(size).fill(0xff));
   const hex4 = v => v.toString(16).toUpperCase().padStart(4, '0');
   function toJed(data, name) {
     const g = JEDEC[data.length], l = [`\x02GraveoCraft - ${name}*`, `QP${g.pins}*`, `QF${g.fuses}*`, 'G0*', 'F0*'];
@@ -85,7 +89,7 @@
     if (/\.jed$/i.test(name)) return parseJed(new TextDecoder().decode(bytes), size);
     const data = new Uint8Array(size).fill(0xff);
     data.set(bytes.slice(0, size));
-    return { data, used: Math.min(bytes.length, size), total: bytes.length };
+    return { data: trim(data), used: Math.min(bytes.length, size), total: bytes.length };
   }
 
   /** Somme 16 bits, comme le « Sum » de TopWin6. */
@@ -175,5 +179,5 @@
     return j;
   }
 
-  window.GCFile = { parseIntelHex, toIntelHex, toJed, jedecSize, loadImage, checksum, crc32, crc16, md5, sum8, SUMS, digest, entropy, format, parseBytes, b64, makeImage, parseImage, makeProject, parseProject };
+  window.GCFile = { parseIntelHex, toIntelHex, toJed, jedecSize, trim, blank, loadImage, checksum, crc32, crc16, md5, sum8, SUMS, digest, entropy, format, parseBytes, b64, makeImage, parseImage, makeProject, parseProject };
 })();

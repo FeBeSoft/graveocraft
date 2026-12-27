@@ -1,11 +1,12 @@
-//! GAL 16V8 et 20V8 : lecture seule des fusibles (relevé sur les captures de l'ATF16V8B et de la GAL20V8B).
+//! GAL 16V8 et 20V8 : fusibles relevés sur les captures de l'ATF16V8B et de la GAL20V8B.
+//! L'ATF16V8B s'efface et se programme aussi ; la GAL20V8B, dont l'écriture n'a pas été capturée, se lit seulement.
 //!
 //! Sous tension de lecture, la GAL se lit ligne par ligne : numéro de ligne sur 6 broches, front bas de STB
-//! (ZIF 21), puis un bit par coup d'horloge (ZIF 18). La ligne 61 (protection) et la ligne 63 (effacement)
-//! ne sont jamais demandées, et rien ici n'écrit dans la puce.
+//! (ZIF 21), puis un bit par coup d'horloge (ZIF 18). Pour écrire, les bits entrent par SDIN (ZIF 19) avec P/V à 1
+//! et STB donne l'impulsion. La ligne 63 efface toute la puce ; la ligne 61 (protection) n'est jamais demandée.
 
-use crate::session::{all, check_power, powered, prepare, Socket};
-use crate::{LogKind, Result, Top853, PIN_HIGH, READ_BUFFER};
+use crate::session::{all, check_blank, check_power, check_size, powered, prepare, to_program, Socket};
+use crate::{Error, LogKind, Result, Top853, PIN_HIGH, PIN_LOW, READ_BUFFER};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Chip {
@@ -19,6 +20,7 @@ pub const GAL20V8B: Chip = Chip { width: 40, vpp: 140 };
 
 /// Ligne de configuration, la même pour les deux familles : 82 bits.
 const CONFIG: u8 = 60;
+const ERASE: u8 = 63;
 const LINES_PER_TRANSFER: usize = 4;
 
 /// Ce qui change dans le support entre les deux familles.
@@ -40,6 +42,10 @@ impl Chip {
     pub fn size(self) -> usize {
         self.fuses().div_ceil(8)
     }
+    /// Vrai si l'effacement et la programmation ont été relevés sur une vraie puce.
+    pub fn writable(self) -> bool {
+        self == ATF16V8B
+    }
     fn wiring(self) -> Wiring {
         if self.width == 32 {
             Wiring { socket: Socket { pins: 20, pin1: 11, nc: &[] }, vcc: 30, vpp: 12, sdo: 22, bit: 0x10 }
@@ -56,6 +62,16 @@ impl Chip {
         };
         let p12 = idle | row >> 5;
         vec![0x11, p11, 0x13, p13, 0x12, p12, 0x12, p12 & !8, 0x12, p12, 0x0e, 0x1a, self.wiring().sdo, 0]
+    }
+    /// Ligne 16V8 à programmer : bits dans le registre, puis 40 ms sur STB sous 12 V, et 12 V coupés.
+    fn burn(self, row: u8, bits: impl Iterator<Item = bool>) -> Vec<u8> {
+        let w = self.wiring();
+        let mut c = vec![0x0e, 0x14, w.vpp, 0, 0x0e, 0x1a, w.sdo, 0, 0x12, 0x1c | row >> 5, 0x11, (row >> 1 & 15) << 4, 0x13, 8 | (row & 1) << 2];
+        for b in bits {
+            c.extend([if b { PIN_HIGH } else { PIN_LOW }, 19, PIN_HIGH, 18, PIN_LOW, 18]);
+        }
+        c.extend([PIN_LOW, 21, 0x1b, 0x1b, 0x1b, 0x1b, PIN_HIGH, 21, 0x0e, 0x14, 0, 0]);
+        c
     }
     /// Lignes à lire, avec les fusibles dans l'ordre où la puce les sort.
     fn lines(self) -> Vec<(u8, Vec<usize>)> {
@@ -134,6 +150,68 @@ pub fn read(dev: &mut Top853, c: Chip, mut progress: impl FnMut(f32), mut block:
     Ok(out)
 }
 
+fn check_writable(c: Chip) -> Result<()> {
+    if c.writable() { Ok(()) } else { Err(Error::Other("cette GAL ne peut être que lue pour l'instant".into())) }
+}
+
+/// Efface toute la puce, signature, configuration et protection comprises, puis relit.
+pub fn erase(dev: &mut Top853, c: Chip, mut progress: impl FnMut(f32)) -> Result<()> {
+    check_writable(c)?;
+    powered(
+        dev,
+        |d| up(d, c),
+        |d| {
+            d.stream(&c.burn(ERASE, [true].into_iter()), "effacement")?;
+            d.wait(104, 0.0, 0.5, &mut progress);
+            Ok(())
+        },
+        down,
+    )?;
+    let mut back = read(dev, c, |f| progress(0.5 + 0.5 * f), |_, _| {})?;
+    // les bits en trop du dernier octet ne sont pas des fusibles
+    back[c.size() - 1] |= !0 << (c.fuses() % 8);
+    check_blank(&back)
+}
+
+/// Programme les fusibles des octets `addrs` ; refuse si la puce n'est pas vierge là où il faut.
+pub fn write(dev: &mut Top853, c: Chip, data: &[u8], addrs: &[usize], mut progress: impl FnMut(f32)) -> Result<()> {
+    check_writable(c)?;
+    check_size(data, c.size())?;
+    let mut data = data[..c.size()].to_vec();
+    data[c.size() - 1] &= !(!0 << (c.fuses() % 8));
+    let now = read(dev, c, |f| progress(f * 0.2), |_, _| {})?;
+    let need = to_program(&now, &data, addrs, "efface-la d'abord")?;
+    let bit = |m: &[u8], f: usize| m[f / 8] >> (f % 8) & 1 == 1;
+    let want = |f: usize| bit(if need[f / 8] { &data } else { &now }, f);
+    // comme TopWin6 : la matrice, la configuration, puis la signature
+    let rows: Vec<_> = c.lines().into_iter().filter(|(_, l)| l.iter().any(|&f| want(f) != bit(&now, f))).collect();
+    if rows.is_empty() {
+        dev.log(LogKind::Info, "La puce contient déjà ces données");
+        progress(1.0);
+        return Ok(());
+    }
+    powered(
+        dev,
+        |d| up(d, c),
+        |d| {
+            for (i, (row, fuses)) in rows.iter().enumerate() {
+                d.check_cancel()?;
+                let mut cmd = c.burn(*row, fuses.iter().map(|&f| want(f)));
+                cmd.push(READ_BUFFER);
+                d.transaction(&cmd, 1, "programmation", 8000, false)?;
+                progress(0.2 + 0.6 * (i + 1) as f32 / rows.len() as f32);
+            }
+            Ok(())
+        },
+        down,
+    )?;
+    let back = read(dev, c, |f| progress(0.8 + 0.2 * f), |_, _| {})?;
+    match (0..c.size()).find(|&a| need[a] && back[a] != data[a]) {
+        None => Ok(()),
+        Some(a) => Err(Error::Other(format!("l'octet 0x{a:04X} ne se programme pas (lu {:02X}, attendu {:02X})", back[a], data[a]))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +239,55 @@ mod tests {
             assert_eq!(rows, (0..=id_row).chain([60]).collect::<Vec<u8>>());
             sim.assert_clean();
         }
+    }
+
+    #[test]
+    fn erases_then_programs_without_touching_the_protection() {
+        let (c, want) = (ATF16V8B, content(ATF16V8B));
+        let (sim, mut dev) = Sim::new(Model::Gal16, content(c));
+        let every: Vec<usize> = (0..c.size()).collect();
+        // une puce déjà écrite doit être effacée d'abord
+        let other: Vec<u8> = want.iter().map(|b| !b).collect();
+        assert!(write(&mut dev, c, &other, &every, |_| {}).unwrap_err().to_string().contains("pas vierge"));
+        assert!(sim.get().pulses.is_empty());
+
+        let mut last = 0.0;
+        erase(&mut dev, c, |f| { assert!(f >= last); last = f }).unwrap();
+        assert!(last == 1.0 && sim.get().mem[..274].iter().all(|&b| b == 0xff) && sim.get().mem[274] == 3);
+        last = 0.0;
+        // un tampon binaire peut porter des bits au-delà du dernier fusible
+        let mut data = want.clone();
+        data[274] |= 0xfc;
+        write(&mut dev, c, &data, &every, |f| { assert!(f >= last); last = f }).unwrap();
+        assert!(last == 1.0 && sim.get().mem == want);
+        assert!(sim.get().pulses.iter().all(|(row, _, ticks)| (*row <= 32 || *row == 60 || *row == 63) && *ticks == 4));
+        let n = sim.get().pulses.len();
+        write(&mut dev, c, &want, &every, |_| {}).unwrap();
+        assert_eq!(sim.get().pulses.len(), n, "rien à écrire, aucune impulsion");
+        sim.assert_clean();
+    }
+
+    #[test]
+    fn writing_only_some_bytes_leaves_the_others() {
+        let (sim, mut dev) = Sim::new(Model::Gal16, { let mut m = vec![0xff; 275]; m[274] = 3; m });
+        write(&mut dev, ATF16V8B, &[0; 275], &[1], |_| {}).unwrap();
+        assert!(sim.get().mem.iter().enumerate().all(|(a, &b)| b == match a { 1 => 0, 274 => 3, _ => 0xff }));
+        assert_eq!(sim.get().pulses.iter().map(|p| p.0).collect::<Vec<_>>(), (8..16).collect::<Vec<_>>());
+        sim.assert_clean();
+    }
+
+    #[test]
+    fn a_failed_erase_or_row_is_reported_and_the_20v8_is_read_only() {
+        let (sim, mut dev) = Sim::new(Model::Gal16, content(ATF16V8B));
+        sim.get().stubborn = 1;
+        assert!(erase(&mut dev, ATF16V8B, |_| {}).unwrap_err().to_string().contains("effacement incomplet"));
+        erase(&mut dev, ATF16V8B, |_| {}).unwrap();
+        sim.get().weak = vec![(60, 1)];
+        assert!(write(&mut dev, ATF16V8B, &[0; 275], &(0..275).collect::<Vec<_>>(), |_| {}).unwrap_err().to_string().contains("ne se programme pas"));
+        sim.assert_clean();
+        let (sim, mut dev) = Sim::new(Model::Gal20, content(GAL20V8B));
+        assert!(erase(&mut dev, GAL20V8B, |_| {}).is_err() && write(&mut dev, GAL20V8B, &[0; 339], &[0], |_| {}).is_err());
+        assert!(sim.get().replies.is_empty());
     }
 
     #[test]

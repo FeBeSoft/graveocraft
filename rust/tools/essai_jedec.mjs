@@ -24,6 +24,10 @@ const essais = {
     const d = puce(275, 1), t = G.toJed(d, 'X').replace(/C[0-9A-F]{4}\*/, 'C' + G.checksum(d.slice(0, 272)).toString(16).toUpperCase().padStart(4, '0') + '*');
     assert.deepEqual(G.loadImage('a.jed', enc(t), 275).data, d);
   },
+  'GAL vierge et bits en trop du dernier octet'() {
+    assert.deepEqual([G.blank(275)[0], G.blank(275)[274], G.blank(339)[338], G.blank(2048)[2047]], [255, 3, 3, 255]);
+    assert.equal(G.loadImage('a.bin', new Uint8Array(275).fill(255), 275).data[274], 3);
+  },
   'fichier d’une autre puce, abîmé ou sans fusible : refusé'() {
     const t = G.toJed(puce(339, 1), 'X');
     assert.throws(() => G.loadImage('a.jed', enc(t), 275)); assert.throws(() => G.loadImage('a.jed', enc(t.replace(/L0000 ./, m => m.slice(0, -1) + (m.at(-1) ^ 1))), 339));

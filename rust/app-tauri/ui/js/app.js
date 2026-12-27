@@ -299,7 +299,7 @@ function pickChip(c, quiet) {
   if (edit.on) setEdit(false);
   S.chip = c;
   const size = c.size || 0;
-  if (size !== S.buf.length) { const nb = new Uint8Array(size).fill(0xff); nb.set(S.buf.slice(0, size)); S.buf = nb; clearHist(); }
+  if (size !== S.buf.length) { const nb = new Uint8Array(size).fill(0xff); nb.set(S.buf.slice(0, size)); S.buf = GCFile.trim(nb); clearHist(); }
   S.size = size; S.lastRead = null; S.cmp = null; S.page = 0; S.cur = 0; S.sel = null; S.found = null;
   S.marks = S.marks.filter(m => m.a + m.len <= size);
   const r = recents(), i = r.indexOf(c.key); if (i >= 0) r.splice(i, 1); r.unshift(c.key); r.length = Math.min(r.length, 12);
@@ -354,6 +354,8 @@ function hexRows(data, ref, from, to, opt = {}) {
       r += `<span class="${c}" data-a="${a}"${extra}>${pend ? '··' : h2(v)}</span>`;
       asc += pend ? ' ' : v >= 32 && v < 127 ? esc(String.fromCharCode(v)) : '<span class="x">·</span>';
     }
+    // dernière ligne incomplète : cases vides, pour garder la colonne ASCII alignée
+    if (ascii) for (let i = to - a0; i < bpl; i++) r += `<span class="b${sp(i)}" style="visibility:hidden">00</span>`;
     out.push(r + '</span>' + (ascii ? `<span class="ascii">${asc}</span>` : '') + '</div>');
   }
   return out.join('');
@@ -1058,9 +1060,10 @@ const cmdRead = () => run('Lecture', [['now', 'Lecture']], async () => {
 });
 const cmdBlank = () => run('Contrôle vierge', [['now', 'Lecture'], ['', 'Contrôle']], async () => {
   const d = await readChip('other', 'Contrôle vierge', 0, 1); stepUpdate(0, 'done');
-  S.lastRead = d.slice(); let n = 0, first = -1; for (let i = 0; i < d.length; i++) if (d[i] !== 0xff) { n++; if (first < 0) first = i; }
+  const vide = GCFile.blank(d.length), gal = GCFile.jedecSize(d.length);
+  S.lastRead = d.slice(); let n = 0, first = -1; for (let i = 0; i < d.length; i++) if (d[i] !== vide[i]) { n++; if (first < 0) first = i; }
   if (n) { stepUpdate(1, 'fail'); jobSet('bad', 'Puce non vierge', `${n} octet(s) ≠ FF, premier à 0x${h4(first)}`, 1); log('warn', `Puce non vierge : ${n} octet(s) différent(s) de FF, premier à 0x${h4(first)}`); }
-  else { stepUpdate(1, 'done'); jobSet('ok', 'Puce vierge', `${elapsed()} · tout à FF`, 1); log('ok', 'Puce vierge ✓ (tout à FF)'); }
+  else { stepUpdate(1, 'done'); jobSet('ok', 'Puce vierge', gal ? `${elapsed()} · tous les fusibles à 1` : `${elapsed()} · tout à FF`, 1); log('ok', gal ? 'Puce vierge ✓ (tous les fusibles à 1)' : 'Puce vierge ✓ (tout à FF)'); }
   jobAction('', '', null);
 });
 const cmdVerify = () => run('Vérification', [['now', 'Lecture'], ['', 'Comparaison']], async () => {
@@ -1071,7 +1074,7 @@ const cmdVerify = () => run('Vérification', [['now', 'Lecture'], ['', 'Comparai
     « N'écrire que les octets modifiés » : la puce est toujours relue juste avant, car elle a pu être remplacée depuis la dernière lecture. */
 async function runProgram({ addrs = null, verify = A().verify, label = 'Programmation', erase = false, full = false, noConfirm = false } = {}) {
   if (!(await leaveEdit())) return false;
-  const size = S.size, target = erase ? new Uint8Array(size).fill(0xff) : S.buf;
+  const size = S.size, target = erase ? GCFile.blank(size) : GCFile.trim(S.buf);
   let list = addrs || Array.from({ length: size }, (_, i) => i);
   const diffOnly = !addrs && !full && A().onlyDiff && !!S.lastRead && !erase;
   if (!noConfirm && !(await confirmOp(erase ? 'Effacer la puce ?' : label + ' ?', `${diffOnly ? "La puce est d'abord relue, puis seuls les octets différents sont écrits dans" : `${erase ? 'Écrire FF dans' : 'Écrire'} <b>${list.length.toLocaleString('fr-FR')}</b> octet(s) dans`} <b>${esc(S.chip.name)}</b>.<br>Le contenu actuel de la puce sera remplacé.`, erase ? 'Effacer' : 'Programmer'))) return false;

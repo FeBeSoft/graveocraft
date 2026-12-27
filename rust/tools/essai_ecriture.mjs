@@ -1,6 +1,8 @@
 // Essai de runProgram (ui/js/app.js) avec une puce simulée, sans programmateur :  node tools\essai_ecriture.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+const window = {};
+new Function('window', readFileSync(new URL('../app-tauri/ui/js/hexfile.js', import.meta.url), 'utf8'))(window);
 const src = readFileSync(new URL('../app-tauri/ui/js/app.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const i = src.indexOf('async function runProgram('), code = src.slice(i, src.indexOf('\n/* =====', i));
 assert(i > 0);
@@ -17,8 +19,8 @@ function monde({ verify = true, onlyDiff = true } = {}) {
     for (const [k, a] of l.entries()) { if (m.panne && k > 3) throw new Error('panne'); m.puce[a] = data[a]; m.ecrits++; } };
   const readChip = async () => { m.lectures++; return m.puce.slice(); };
   const finishCompare = (b, _, k) => { S.lastRead = b.slice(); S.cmp = { diffs: [...b.keys()].filter(a => b[a] !== S.buf[a]) }; stepUpdate(k, S.cmp.diffs.length ? 'fail' : 'done'); };
-  m.prog = new Function('S', 'A', 'job', 'stepUpdate', 'run', 'call', 'readChip', 'finishCompare', 'leaveEdit', 'jobSet', 'jobAction', 'jobProgress', 'log', 'record', 'elapsed', 'esc', 'confirmOp', 'cFollow', code + '\nreturn runProgram;')(
-    S, A, job, stepUpdate, run, call, readChip, finishCompare, async () => true, rien, rien, rien, rien, rien, () => '', x => x, async () => true, true);
+  m.prog = new Function('S', 'A', 'job', 'stepUpdate', 'run', 'call', 'readChip', 'finishCompare', 'leaveEdit', 'jobSet', 'jobAction', 'jobProgress', 'log', 'record', 'elapsed', 'esc', 'confirmOp', 'cFollow', 'GCFile', code + '\nreturn runProgram;')(
+    S, A, job, stepUpdate, run, call, readChip, finishCompare, async () => true, rien, rien, rien, rien, rien, () => '', x => x, async () => true, true, window.GCFile);
   m.job = job; m.pareil = () => m.puce.every((v, a) => v === S.buf[a]);
   return m;
 }
