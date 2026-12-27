@@ -381,6 +381,8 @@
   "Affichage": "Display",
   "Tampon hexadécimal et ZIF.": "Hex buffer and ZIF.",
   "Colonne ASCII": "ASCII column",
+  "Un seul ascenseur": "Single scrollbar",
+  "Tout le tampon défile d'un bout à l'autre, sans la barre des pages. Sans la coche, il y a deux ascenseurs : les lignes de la page, et les pages à droite.": "The whole buffer scrolls from end to end, without the page bar. When unchecked, there are two scrollbars: the lines of the page, and the pages on the right.",
   "Texte à droite des octets.": "Text to the right of the bytes.",
   "Aussi dans la barre du tampon.": "Also in the buffer bar.",
   "Regroupement des octets": "Byte grouping",
@@ -1883,7 +1885,7 @@
   ],
   "tampon": [
    "Buffer",
-   "<p>The buffer has the size of the chosen chip and is shown in 512-byte pages: « ‹ page list › », or [[PgUp]] [[PgDn]]. The vertical bar sums up all the pages (red: difference, grey: blank, dots: search hits and bookmarks).</p><p>It is <b>read-only</b>. The <b>Edit</b> button lets you click a byte and type its value in hexadecimal. When leaving edit mode, GravéoCraft asks whether to keep or discard the changes.</p><p><b>Selection</b>: drag with the mouse, [[Shift]] + click or [[Shift]] + arrows, [[Ctrl A]] for everything. Right-click copies (hexadecimal, C array, Base64, text), exports, pastes, fills or adds a bookmark. [[Ctrl Z]] / [[Ctrl Y]] undo and redo any change to the buffer.</p><p><b>Find</b> [[Ctrl F]] highlights every match; [[F3]] and [[Shift F3]] go through them. 16 / 32 bytes per line and grouping by 2 or 4 are set in the buffer bar.</p><p>The <b>heat map</b> (thin strip left of the pages) sums up the content: grey empty, violet zeros, from blue (regular: text, tables) to red (random or compressed).</p><p>The header shows the checksum chosen in the options (16-bit sum like TopWin6, CRC-16, CRC-32 or MD5); a click copies it.</p>"
+   "<p>The buffer has the size of the chosen chip and is shown in 512-byte pages: « ‹ page list › », or [[PgUp]] [[PgDn]]. The vertical bar sums up all the pages (red: difference, grey: blank, dots: search hits and bookmarks). To browse the whole buffer with a single scrollbar: Options, Display, “Single scrollbar”.</p><p>It is <b>read-only</b>. The <b>Edit</b> button lets you click a byte and type its value in hexadecimal. When leaving edit mode, GravéoCraft asks whether to keep or discard the changes.</p><p><b>Selection</b>: drag with the mouse, [[Shift]] + click or [[Shift]] + arrows, [[Ctrl A]] for everything. Right-click copies (hexadecimal, C array, Base64, text), exports, pastes, fills or adds a bookmark. [[Ctrl Z]] / [[Ctrl Y]] undo and redo any change to the buffer.</p><p><b>Find</b> [[Ctrl F]] highlights every match; [[F3]] and [[Shift F3]] go through them. 16 / 32 bytes per line and grouping by 2 or 4 are set in the buffer bar.</p><p>The <b>heat map</b> (thin strip left of the pages) sums up the content: grey empty, violet zeros, from blue (regular: text, tables) to red (random or compressed).</p><p>The header shows the checksum chosen in the options (16-bit sum like TopWin6, CRC-16, CRC-32 or MD5); a click copies it.</p>"
   ],
   "signets": [
    "Bookmarks, search, structure",

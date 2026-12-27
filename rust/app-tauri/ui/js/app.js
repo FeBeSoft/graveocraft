@@ -27,7 +27,7 @@ const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String
 /* ===================== état ===================== */
 const DEFAULTS = {
   theme: 'dark', driver: null,
-  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, report: true, confirm: true, ascii: true, pinColors: true, zifNums: true, leverTop: false, papCopie: true, papSuite: false, papUv: 6, logMax: 5000, autoConnect: true, updateAuto: false, dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
+  app: { verify: true, onlyDiff: true, wait: 10, autoCompare: true, jobClose: false, report: true, confirm: true, ascii: true, pinColors: true, zifNums: true, leverTop: false, oneScroll: false, papCopie: true, papSuite: false, papUv: 6, logMax: 5000, autoConnect: true, updateAuto: false, dsInternal: true, bpl: 16, group: 1, sumType: 'sum16', heat: true, lang: 'fr',
     serial: { addr: 0, len: 2, fmt: 'le', start: 1, step: 1, next: 1, detect: false } },
   drivers: {}, favorites: {}, recents: {}, lastChip: {}, rapports: {}, openDir: '',
 };
@@ -351,6 +351,7 @@ function hexRows(data, ref, from, to, opt = {}) {
   const out = [`<div class="hrow head"><span class="ad">ADR.</span><span class="bytes${g > 1 ? ' grp' : ''}${bpl > 16 ? ' w32' : ''}">`];
   for (let i = 0; i < bpl; i++) out.push(`<span class="b${sp(i)}" style="color:inherit">${bpl > 16 ? h2(i) : h2(i).slice(1)}</span>`);
   out.push('</span>' + (ascii ? `<span class="ascii">${Array.from({ length: bpl }, (_, i) => (i % 16).toString(16).toUpperCase()).join('')}</span>` : '') + '</div>');
+  if (opt.before) out.push(`<div style="height:${opt.before}px"></div>`);
   for (let a0 = from; a0 < to; a0 += bpl) {
     let r = `<div class="hrow" data-row="${a0}"><span class="ad">${h4(a0)}</span><span class="bytes${g > 1 ? ' grp' : ''}${bpl > 16 ? ' w32' : ''}">`, asc = '';
     for (let i = 0; i < bpl && a0 + i < to; i++) {
@@ -368,23 +369,59 @@ function hexRows(data, ref, from, to, opt = {}) {
     if (ascii) for (let i = to - a0; i < bpl; i++) r += `<span class="b${sp(i)}" style="visibility:hidden">00</span>`;
     out.push(r + '</span>' + (ascii ? `<span class="ascii">${asc}</span>` : '') + '</div>');
   }
+  if (opt.after) out.push(`<div style="height:${opt.after}px"></div>`);
   return out.join('');
 }
+/* ---------- un seul ascenseur : tout le tampon défile, seules les lignes visibles sont dessinées ---------- */
+const LIGNE_H = 22, TETE_H = 33, COLLE = 16;   // hauteur d'une ligne, en-tête avec ses marges, partie de l'en-tête qui défile (voir .hrow.head)
+/** Position de l'ascenseur qui met la ligne n juste sous l'en-tête. */
+const hautLigne = n => n ? n * LIGNE_H + COLLE : 0;
+const ligneHaut = top => Math.max(0, Math.round((top - COLLE) / LIGNE_H));
+/** Lignes à dessiner [début, fin[ pour une position et une hauteur de vue, avec un peu de marge. */
+const lignesVues = (top, h, total) => { const a = Math.max(0, Math.floor((top - TETE_H) / LIGNE_H) - 8); return [Math.min(a, Math.max(0, total - 1)), Math.min(total, Math.ceil((top + h - TETE_H) / LIGNE_H) + 8)]; };
+/** Position de l'ascenseur pour voir la ligne n : inchangée si elle est visible, au plus près si elle est voisine, au milieu sinon. */
+function montre(top, h, n) {
+  const y = TETE_H + n * LIGNE_H, haut = hautLigne(n), bas = y + LIGNE_H + 6 - h;
+  if (top <= haut && top >= bas) return top;
+  if (top - haut > h || bas - top > h) return Math.max(0, Math.round(y - h / 2));
+  return top > haut ? haut : bas;
+}
+/** Un seul ascenseur choisi dans les options ? */
+const oneScroll = () => !!A().oneScroll && S.size > 0;
+const vue = { page: -1, cle: '', top: 0 };   // page demandée, taille et octets par ligne au dernier dessin, position posée par l'appli
+const vueH = () => $('hex').clientHeight || 600;
+function defileA(top) { vue.top = Math.max(0, Math.min(top, TETE_H + Math.ceil(S.size / BPL()) * LIGNE_H + 18 - vueH())); }
 function renderPage() {
   S.page = Math.max(0, Math.min(pages() - 1, S.page));
-  const from = S.page * PAGE, to = Math.min(S.size, from + PAGE);
-  $('hex').innerHTML = S.size ? hexRows(S.buf, S.cmp && S.cmp.kind === 'chip' && !S.cmp.live ? S.cmp.b : null, from, to, { cursor: true, known: S.live?.target === 'buf' ? S.live.known : null })
+  const un = oneScroll(); $('hexzone').classList.toggle('un', un);
+  if (un) { const cle = S.size + '/' + BPL(); if (vue.page !== S.page || vue.cle !== cle) { defileA(hautLigne(S.page * PAGE / BPL())); vue.page = S.page; vue.cle = cle; } }
+  else vue.page = -1;
+  drawHex(un); renderSegs(); updUndo(); renderInsp();
+}
+function drawHex(un) {
+  const hex = $('hex'), bpl = BPL(), total = Math.ceil(S.size / bpl), [l0, l1] = un ? lignesVues(vue.top, vueH(), total) : [0, 0];
+  const from = un ? l0 * bpl : S.page * PAGE, to = un ? Math.min(S.size, l1 * bpl) : Math.min(S.size, from + PAGE), pFrom = S.page * PAGE, pTo = Math.min(S.size, pFrom + PAGE);
+  hex.innerHTML = S.size ? hexRows(S.buf, S.cmp && S.cmp.kind === 'chip' && !S.cmp.live ? S.cmp.b : null, from, to, { cursor: true, known: S.live?.target === 'buf' ? S.live.known : null, before: l0 * LIGNE_H, after: (un ? total - l1 : 0) * LIGNE_H })
     : `<div class="hexwrap-empty">${S.chip ? `Taille de ${esc(S.chip.name)} inconnue : le pilote ne la donne pas encore (colonne « taille » de son CSV).` : 'Choisis une puce pour dimensionner le tampon.'}</div>`;
+  if (un && hex.clientHeight && hex.scrollTop !== vue.top) { hex.scrollTop = vue.top; vue.top = hex.scrollTop; }
   fillPageSel($('pgSel'), pages(), S.page); $('pgTot').textContent = '/ ' + pages();
   $('pgPrev').disabled = $('pgFirst').disabled = S.page === 0; $('pgNext').disabled = $('pgLast').disabled = S.page >= pages() - 1;
-  $('pgInfo').textContent = S.size ? `${S.page + 1}/${pages()} · 0x${h4(from)}-0x${h4(to - 1)}` : '-';
+  $('pgInfo').textContent = S.size ? `${S.page + 1}/${pages()} · 0x${h4(pFrom)}-0x${h4(pTo - 1)}` : '-';
   $('curInfo').textContent = S.size ? `0x${h4(S.cur)} = ${h2(S.buf[S.cur])}` : '-';
   const sr = selRange();
   $('selInfo').innerHTML = sr ? `Sélection <b>0x${h4(sr[0])}-0x${h4(sr[1])}</b> · ${(sr[1] - sr[0] + 1).toLocaleString('fr-FR')} o · ${esc(GCFile.SUMS[A().sumType]?.[0] || 'Somme')} <b>${GCFile.digest(A().sumType, S.buf.subarray(sr[0], sr[1] + 1)).slice(0, 8)}</b>` : '';
   $('findInfo').innerHTML = S.found ? `<b>${S.found.idx != null ? S.found.idx + 1 + ' / ' : ''}${S.found.hits.length.toLocaleString('fr-FR')}${S.found.capped ? '+' : ''}</b> occurrence${S.found.hits.length > 1 ? 's' : ''} de <b>${esc(S.found.text)}</b> · ${kb('F3')} <button class="lnk" id="findClear" title="Effacer la recherche">✕</button>` : '';
-  renderSegs(); updUndo(); renderInsp();
 }
+/** L'utilisateur fait défiler : on redessine les lignes et la page affichée suit. */
+$('hex').onscroll = () => {
+  if (!oneScroll() || Math.abs($('hex').scrollTop - vue.top) < 1) return;
+  vue.top = $('hex').scrollTop; const bas = vue.top + vueH() >= $('hex').scrollHeight - 1;
+  S.page = vue.page = bas ? pages() - 1 : Math.min(pages() - 1, Math.floor(ligneHaut(vue.top) * BPL() / PAGE));
+  drawHex(true);
+};
+new ResizeObserver(() => { if (oneScroll() && $('hex').clientHeight) drawHex(true); }).observe($('hex'));
 function renderSegs() {
+  if (oneScroll()) return;   // barre des pages cachée
   const n = pages(), gap = n <= 32 ? 3 : n <= 96 ? 1 : 0, segs = $('segs');
   segs.style.gap = gap + 'px'; $('pgCap').textContent = n + ' p.';
   const diffs = S.cmp?.diffs || [], groups = Math.min(n, 256), per = n / groups;
@@ -439,7 +476,7 @@ function renderStats() {
 }
 ['stSum', 'stCrc'].forEach(id => $(id).onclick = () => { const v = $(id).dataset.v; if (v) { navigator.clipboard.writeText(v).catch(() => {}); log('info', `${$(id + 'L').textContent} copié : ${v}`); } });
 function renderAll() { renderPage(); renderStats(); if ($('wMarks').classList.contains('open')) renderMarks(); renderSerial(); }
-const setCur = (a, keepSel) => { if (!S.size) return; S.cur = Math.max(0, Math.min(S.size - 1, a)); if (!keepSel) S.sel = null; S.page = Math.floor(S.cur / PAGE); $('gotoAddr').value = h4(S.cur); $('editVal').value = h2(S.buf[S.cur]); nib = null; renderPage(); };
+const setCur = (a, keepSel) => { if (!S.size) return; S.cur = Math.max(0, Math.min(S.size - 1, a)); if (!keepSel) S.sel = null; S.page = Math.floor(S.cur / PAGE); if (oneScroll()) { defileA(montre(vue.top, vueH(), Math.floor(S.cur / BPL()))); vue.page = S.page; } $('gotoAddr').value = h4(S.cur); $('editVal').value = h2(S.buf[S.cur]); nib = null; renderPage(); };
 
 /* ---------- modifications du tampon, avec annuler / rétablir ---------- */
 const H = { undo: [], redo: [], bytes: 0 };
@@ -1450,6 +1487,7 @@ const OPT = {
   } },
   view: { g: 'Application', n: 'Affichage', i: 'i-panel', d: 'Tampon hexadécimal et ZIF.', tabs: {
     'Tampon': [tog('ascii', 'Colonne ASCII', 'Texte à droite des octets.'),
+      tog('oneScroll', 'Un seul ascenseur', "Tout le tampon défile d'un bout à l'autre, sans la barre des pages. Sans la coche, il y a deux ascenseurs : les lignes de la page, et les pages à droite."),
       { t: 'sel', k: 'bpl', l: 'Octets par ligne', d: 'Aussi dans la barre du tampon.', int: 1, choices: [[16, '16'], [32, '32']] },
       { t: 'sel', k: 'group', l: 'Regroupement des octets', d: 'Espace tous les 2 ou 4 octets (mots de 16 ou 32 bits).', int: 1, choices: [[1, 'aucun'], [2, 'par 2'], [4, 'par 4']] },
       { t: 'sel', k: 'sumType', l: 'Somme de contrôle', d: 'Affichée dans le bandeau et le journal (somme 16 bits = « Sum » de TopWin6).', choices: Object.entries(GCFile.SUMS).map(([k, v]) => [k, v[0]]) },
@@ -1708,7 +1746,7 @@ const HELP = {
   zif: ['ZIF et datasheet', `<p>Le ZIF montre où placer la puce : broche 1 en face du numéro indiqué, encoche vers le levier. Survole une broche pour connaître sa fonction.</p>
     <table><tr><td style="color:#888">blanc</td><td>adresse (A0…)</td></tr><tr><td style="color:#4C9AFF">bleu</td><td>masse (GND, VSS)</td></tr><tr><td style="color:#FF5A4E">rouge</td><td>alimentation (VCC, VPP)</td></tr><tr><td style="color:#3FD58A">vert</td><td>bus et données (SDA, SCL, D0…)</td></tr><tr><td style="color:#C9A000">jaune</td><td>non connectée (NC)</td></tr><tr><td style="color:#B48CFF">violet</td><td>contrôle (/CE, /OE, WP…)</td></tr></table>
     <p><b>Datasheet ›</b> affiche la fiche de la puce et son brochage ; l'icône à côté du nom ouvre ton PDF, sinon la page du fabricant ou une recherche en ligne.</p><p><b>Ajouter ma datasheet</b> copie un PDF dans ta bibliothèque personnelle, sous le nom de la puce. Le bouton dossier ouvre cet emplacement : on peut y déposer des PDF nommés comme la puce, par exemple 24C65.pdf.</p><p>Pour ajouter un brochage, crée un fichier pinouts.json dans %APPDATA%\\GraveoCraft\\library, sur le modèle de celui de library\\, puis relance GravéoCraft.</p>`],
-  tampon: ['Tampon', `<p>Le tampon a la taille de la puce choisie et s'affiche par pages de 512 octets : ${kb('«')} ${kb('‹')} liste des pages ${kb('›')} ${kb('»')}, ou ${kb('Pg↑')} ${kb('Pg↓')}. La barre verticale résume toutes les pages (rouge : divergence, gris : vierge).</p>
+  tampon: ['Tampon', `<p>Le tampon a la taille de la puce choisie et s'affiche par pages de 512 octets : ${kb('«')} ${kb('‹')} liste des pages ${kb('›')} ${kb('»')}, ou ${kb('Pg↑')} ${kb('Pg↓')}. La barre verticale résume toutes les pages (rouge : divergence, gris : vierge). Pour parcourir tout le tampon avec un seul ascenseur : Options, Affichage, « Un seul ascenseur ».</p>
     <p>Il est en <b>lecture seule</b>. Le bouton <b>Édition</b> permet de cliquer un octet puis de taper sa valeur en hexadécimal (flèches pour se déplacer). En sortant de l'édition, GravéoCraft demande de valider ou d'annuler les modifications.</p>
     <p><b>Sélection</b> : glisser à la souris, ${kb('Maj')} + clic ou ${kb('Maj')} + flèches, ${kb('Ctrl A')} pour tout. Le clic droit copie (hexadécimal, tableau C, Base64, texte), exporte, colle, remplit ou pose un signet. ${kb('Ctrl Z')} / ${kb('Ctrl Y')} annulent et rétablissent toute modification du tampon (saisie, collage, remplissage, ouverture, lecture).</p>
     <p><b>Chercher</b> ${kb('Ctrl F')} surligne toutes les occurrences ; ${kb('F3')} et ${kb('Maj F3')} les parcourent. <b>16 / 32</b> octets par ligne et le <b>regroupement</b> par 2 ou 4 se règlent dans la barre du tampon.</p>
