@@ -204,7 +204,7 @@ function renderZif() {
   $('icPkg').textContent = c?.package || ''; $('icName').textContent = shortName(c);
   $('zifInfo').textContent = ok ? `${c.package || 'DIP-' + pins} · ${p1}-${41 - p1}` : '';
   const est = c && !placeSure(c, S.devices) ? ' <span class="estim">(placement estimé, à vérifier)</span>' : '';
-  $('zifNote').innerHTML = ok ? `Encoche vers le levier, broche 1 de la puce en face de la broche <b class="k">${p1}</b> du ZIF.${est} Levier <b id="leverState">${$('lever').classList.contains('up') ? 'ouvert' : 'fermé'}</b>.` : 'Choisis une puce dans la bibliothèque.';
+  $('zifNote').innerHTML = ok ? `Encoche vers le levier, broche 1 de la puce en face de la broche <b class="k">${p1}</b> du ZIF.${est} Levier <b id="leverState">${$('lever').classList.contains('up') ? 'ouvert' : 'fermé'}</b>.${gardeTension(c) ? ' <b>Déconnecte avant de la retirer.</b>' : ''}` : 'Choisis une puce dans la bibliothèque.';
   $('flegend').innerHTML = !ok ? '' : po && A().pinColors ? Object.keys(FN).filter(k => used.has(k)).map(k => `<span><i style="background:${FN[k][1]}"></i>${FN[k][0]}</span>`).join('')
     : `<span style="color:var(--dim)">Brochage de ${esc(shortName(c))} pas encore dans la bibliothèque : broches sans couleur.</span>`;
 }
@@ -976,6 +976,7 @@ function updateButtons() {
   document.querySelectorAll('.chipop').forEach(b => { b.disabled = S.busy || !conn || !c || !c.ops.includes(b.dataset.need); });
   document.querySelectorAll('.tb:not(.chipop)').forEach(b => { b.disabled = S.busy && b.dataset.cmd !== 'goto' && b.dataset.cmd !== 'find'; });
   if ($('undoBtn')) updUndo();
+  renderTension();
 }
 async function run(label, steps, fn) {
   if (S.busy) return false;
@@ -989,7 +990,15 @@ async function run(label, steps, fn) {
     if (job.kind === 'ok' && (A().jobClose || SER.on)) closeWnd('wJob'); }
   return ok;
 }
-const call = (req, data) => invoke('call', { req, data: data ? Array.from(data) : null });
+const call = async (req, data) => {
+  const c = req.device && S.byKey.get(req.device); let ok = false;
+  try { const r = await invoke('call', { req, data: data ? Array.from(data) : null }); ok = true; return r; }
+  finally { if (c || req.op === 'detect') { S.tension = ok && gardeTension(c) ? c : null; renderTension(); } }
+};
+/** Une SRAM reste alimentée après une opération, pour garder son contenu. Les autres puces sont coupées à chaque fois. */
+const gardeTension = c => c?.cat === 'SRAM (test)';
+function renderTension() { const b = $('horsup'); b.style.display = S.conn && S.tension ? '' : 'none'; b.disabled = !!S.busy; }
+$('horsup').onclick = async () => { if (S.busy) return; await disconnect(); log('ok', 'Alimentation coupée : la puce peut être retirée'); };
 const elapsed = () => ((performance.now() - job.t0) / 1000).toFixed(1).replace('.', ',') + ' s';
 /** « somme 16 bits E000 », « md5 … » selon l'option choisie. */
 const sumStr = d => `${(GCFile.SUMS[A().sumType] || GCFile.SUMS.sum16)[0].toLowerCase()} ${GCFile.digest(A().sumType, d)}`;
@@ -1580,7 +1589,7 @@ async function connect() {
   } catch (e) { S.conn = null; log('err', 'Connexion : ' + e); }
   renderConn();
 }
-async function disconnect() { await invoke('disconnect').catch(() => {}); log('info', `${S.conn?.name || 'Programmateur'} fermé`); S.conn = null; S.ident = null; renderConn(); }
+async function disconnect() { await invoke('disconnect').catch(() => {}); log('info', `${S.conn?.name || 'Programmateur'} fermé`); S.conn = null; S.ident = null; S.tension = null; renderConn(); }
 $('connPill').onclick = () => S.conn ? openSheet() : connect();
 $('shTabs').onclick = e => { const b = e.target.closest('[data-st]'); if (b) { S.shTab = b.dataset.st; renderSheet(); } };
 $('shBody').onclick = async e => { if (e.target.closest('#shUpdBtn')) { $('shUpd').innerHTML = 'Vérification…'; await checkUpdate(true); $('shUpd').innerHTML = updateHtml(S.update); } };

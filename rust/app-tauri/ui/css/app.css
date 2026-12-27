@@ -295,6 +295,14 @@ kbd { font-family:var(--mono); font-size:10.5px; padding:1px 5px; border-radius:
 .zifnote .i { width:20px; height:20px; border-radius:50%; background:var(--warn); color:#1A1300; display:grid; place-items:center; font-weight:800; font-size:12px; flex:none; }
 .zifnote b.k { font-family:var(--mono); padding:0 5px; border-radius:4px; background:var(--panel2); border:1px solid var(--line); }
 
+/* puce laissée sous tension : à déconnecter avant de l'enlever */
+.horsup { display:flex; gap:9px; align-items:center; width:100%; margin-top:8px; padding:8px 10px; border-radius:8px; border:1px solid var(--err); text-align:left;
+  background:color-mix(in srgb, var(--panel) 78%, var(--err)); color:var(--ink); font-size:12px; line-height:1.35; cursor:pointer; }
+.horsup:hover:not(:disabled) { background:color-mix(in srgb, var(--panel) 62%, var(--err)); }
+.horsup:disabled { opacity:.6; cursor:default; }
+.horsup small { display:block; color:var(--ink2); font-size:11px; }
+.horsup .i { width:20px; height:20px; border-radius:50%; background:var(--err); color:#fff; display:grid; place-items:center; font-weight:800; font-size:12px; flex:none; }
+
 /* brochage */
 .pinout { display:grid; grid-template-columns:1fr 64px 1fr; gap:0 8px; padding:4px 2px; }
 .pinout .pcol { display:flex; flex-direction:column; gap:4px; }
