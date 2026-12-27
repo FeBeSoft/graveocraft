@@ -3,6 +3,7 @@ pub mod jed;
 pub mod langage;
 pub mod puces;
 pub mod reduction;
+pub mod relecture;
 pub mod simulation;
 
 use serde::Serialize;

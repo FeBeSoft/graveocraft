@@ -40,6 +40,12 @@ pub fn logigal_jed(etat: State<Equations>) -> Result<String, String> {
     etat.0.lock().unwrap_or_else(|e| e.into_inner()).jed()
 }
 
+/// Équations retrouvées dans un .jed.
+#[tauri::command]
+pub fn logigal_relit(jed: &str, langue: &str) -> Result<String, String> {
+    logigal::relecture::relit(jed, langue == "fr")
+}
+
 /// Montages d'exemple, en français ou en anglais : (titre, texte).
 #[tauri::command]
 pub fn logigal_exemples(langue: &str) -> [(&'static str, &'static str); 5] {

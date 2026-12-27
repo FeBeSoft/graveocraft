@@ -83,3 +83,5 @@ famille connue
 #programmation .tb:not(.chipop)
 #memoire .emp
 #atMenu, .selat
+puce {0}\n\n# Équations retrouvées dans les fusibles. Les noms d'origine n'y sont pas :\n# E entrée, S sortie, Q mémoire, puis le numéro de broche
+chip {0}\n\n# Equations recovered from the fuses. The original names are not there:\n# I input, Y output, Q register, then the pin number

@@ -542,6 +542,7 @@ fn main() {
             equations::logigal_analyse,
             equations::logigal_geste,
             equations::logigal_jed,
+            equations::logigal_relit,
             equations::logigal_exemples
         ])
         .run(tauri::generate_context!())

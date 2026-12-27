@@ -219,14 +219,26 @@ async function neuf() {
   if (!await quitte()) return; const s = R ? P().termes.at(-1)[0] : 19, p = R?.puce.nom || 'ATF16V8B';
   charge(anglais() ? `chip ${p}\n\npin 2, 3 = A, B\npin ${s} = S\n\nS = A and B\n` : `puce ${p}\n\nbroche 2, 3 = A, B\nbroche ${s} = S\n\nS = A et B\n`);
 }
-const FILTRES = [['Équations LogiGAL', ['lgl', 'txt']], ['Tous les fichiers', ['*']]];
-/** Texte d'un .lgl venu du disque. Rend le motif en cas de refus. */
+const FUSIBLES = ['Fusibles JEDEC', ['jed']], FILTRES = [['Équations LogiGAL', ['lgl', 'txt']], FUSIBLES, ['Tous les fichiers', ['*']]];
+/** Équations retrouvées dans des fusibles. Rend le motif en cas de refus. */
+async function relit(jed, nom) {
+  let t; try { t = await invoke('logigal_relit', { jed, langue: window.GC_I18N.code }); } catch (e) { return tr(String(e)); }
+  // jamais enregistrées : le premier Enregistrer demandera où
+  charge(t, { path: null, nom: nom.replace(/\.[^.]+$/, '') + '.lgl' }); propre = ''; garde(); pied(); log('ok', `Équations retrouvées dans ${nom}`);
+}
+async function relitTampon() {
+  const g = G.jedTampon(); if (!g || !await quitte()) return;
+  const mal = await relit(g.jed, g.nom); if (mal) return refus(mal);
+}
+/** Texte d'un .lgl venu du disque, ou .jed à relire. Rend le motif en cas de refus. */
 function recoit(f, octets) {
+  if (/\.jed$/i.test(f.name)) return relit(new TextDecoder().decode(octets), f.name);
   const t = new TextDecoder().decode(octets).replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').normalize('NFC');
   if (octets.length > 200000 || t.includes('\0')) return tr("Ce n'est pas un texte LogiGAL.");
   charge(t, { path: f.path, nom: f.name }); log('info', `Équations ${f.name} ouvertes`);
 }
 async function ouvreFic() { if (await quitte()) await G.openWith('Ouvrir des équations LogiGAL', recoit, FILTRES); }
+async function ouvreJed() { if (await quitte()) await G.openWith('Relire un fichier .jed', recoit, [FUSIBLES]); }
 const base = () => (fic.nom.replace(/\.[^.]+$/, '') || R.puce.nom).replace(/[^\p{L}\p{N}_.-]+/gu, '_');
 const octets = t => Array.from(new TextEncoder().encode(t));
 async function sauve(sous) {
@@ -275,12 +287,22 @@ function touche(e) {
 }
 
 $('neuf').onclick = neuf; $('ouvre').onclick = ouvreFic; $('sauve').onclick = () => sauve(false); $('sous').onclick = () => sauve(true); $('jed').onclick = creeJed; $('envoi').onclick = versPuce;
+/** Menu sous un bouton du ruban. `html` : des boutons data-x ; `prend` reçoit celui qui est choisi. */
+let menuDe = null;
+function menu(bouton, html, prend) {
+  const m = $('menu'), b = bouton.getBoundingClientRect(); if (!m.hidden && menuDe === bouton) { m.hidden = true; return; }
+  menuDe = bouton; m.innerHTML = html; m.style.left = Math.min(b.left, innerWidth - 240) + 'px'; m.style.top = b.bottom + 4 + 'px'; m.hidden = false; m.querySelector('button:not(:disabled)').focus();
+  m.onclick = ev => { const x = ev.target.closest('[data-x]'); if (!x) return; m.hidden = true; prend(+x.dataset.x); };
+}
 $('ex').onclick = async e => {
-  const m = $('menu'), b = e.currentTarget.getBoundingClientRect(); if (!m.hidden) { m.hidden = true; return; }
-  const l = await exemples(); m.innerHTML = l.map(([n], i) => `<button data-x="${i}" data-notr>${esc(n)}</button>`).join(''); m.style.left = Math.min(b.left, innerWidth - 240) + 'px'; m.style.top = b.bottom + 4 + 'px'; m.hidden = false; m.firstElementChild.focus();
-  m.onclick = async ev => { const x = ev.target.closest('[data-x]'); if (!x) return; m.hidden = true; if (await quitte()) charge(l[+x.dataset.x][1]); };
+  const b = e.currentTarget, l = await exemples();
+  menu(b, l.map(([n], i) => `<button data-x="${i}" data-notr>${esc(n)}</button>`).join(''), async i => { if (await quitte()) charge(l[i][1]); });
 };
-addEventListener('pointerdown', e => { if (!e.target.closest('#lg-menu,#lg-ex')) $('menu').hidden = true; });
+$('relit').onclick = e => {
+  const g = G.jedTampon();
+  menu(e.currentTarget, `<button data-x="0">Un fichier .jed...</button><button data-x="1"${g ? '' : ' disabled'}>${g ? `Le tampon (${esc(g.nom)})` : 'Le tampon : pas de GAL dedans'}</button>`, i => i ? relitTampon() : ouvreJed());
+};
+addEventListener('pointerdown', e => { if (!e.target.closest('#lg-menu,#lg-ex,#lg-relit')) $('menu').hidden = true; });
 for (const [i, c] of [['annule', 'undo'], ['refait', 'redo']]) { $(i).onpointerdown = e => e.preventDefault(); $(i).onclick = () => { if (vue !== 'code') { vue = 'code'; dessine(); } $('src').focus({ preventScroll: true }); document.execCommand(c); }; }
 $('horl').onclick = () => geste('horloge'); $('zero').onclick = () => geste('repos');
 $('src').oninput = e => {

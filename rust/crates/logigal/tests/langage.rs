@@ -95,3 +95,31 @@ fn texte_coupe_n_importe_ou() {
         diags(&format!("puce 16V8\nbroche 2 = A\nbroche 12 = S\n{t}"));
     }
 }
+
+#[test]
+fn relecture_d_un_jed() {
+    use logigal::relecture::relit;
+    let mut a = Atelier::default();
+    a.analyse("puce GAL22V10\nbroche 1, 2..4 = CK, A, B, C\nbroche 14 = /S\nbroche 23 = Q\nS = A et non B ou C et Q\nQ := A oux Q\nQ.raz = B et C\nS.valide = C");
+    let t = relit(&a.jed().unwrap(), true).unwrap();
+    for l in ["puce GAL22V10", "broche 1 = H", "broche 2..4 = E2..E4", "broche 14 = /S14", "broche 23 = Q23", "S14 = E2 et non E3\n    ou E4 et Q23", "S14.valide = E4", "Q23.raz = E3 et E4"] {
+        assert!(t.contains(l), "« {l} » absent de\n{t}");
+    }
+    let en = relit(&a.jed().unwrap(), false).unwrap();
+    assert!(en.contains("chip GAL22V10") && en.contains("Y14 = I2 and not I3") && en.contains("Q23.reset = I3 and I4"), "{en}");
+
+    let non = |t: &str, m: &str| assert!(relit(t, true).unwrap_err().contains(m));
+    non("bonjour", "Ce n'est pas un fichier .jed");
+    non("\x02x*QF2194*F1*\x03", "Aucun fusible");
+    non("\x02x*QF2194*F1*L0000 1*\x03", "vierge, ou protégée");
+    non("\x02x*QF1200*F0*L0000 1*\x03", "Ce .jed a 1200 fusibles");
+    non("\x02x*QF8*F0*L0000 111111111*\x03", "plus de fusibles");
+    // rien de ce qu'on ouvre ne doit faire tomber la relecture
+    for n in [0, 1, 2194, 2195, 2706, 5828, 5892, 3210, 3274] {
+        for d in ["0", "1"] {
+            for l in ["L0 01", "L2192 01", "L99999999999999999999 1", "L"] {
+                let _ = relit(&format!("\x02x*QF{n}*F{d}*{l}*\x03"), true);
+            }
+        }
+    }
+}

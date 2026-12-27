@@ -8,11 +8,17 @@ struct Jed {
     f: Vec<bool>,
 }
 fn lit_jed(t: &str) -> Jed {
-    let (a, b) = (t.find('\x02').unwrap(), t.find('\x03').unwrap());
-    let somme = t.as_bytes()[a..=b].iter().fold(0u16, |s, x| s.wrapping_add(*x as u16));
-    assert_eq!(u16::from_str_radix(&t[b + 1..b + 5], 16).unwrap(), somme, "somme du fichier");
-    let champs: Vec<&str> = t[a + 1..b].split('*').skip(1).map(str::trim).collect();
-    let qf: usize = champs.iter().find_map(|c| c.strip_prefix("QF")).unwrap().parse().unwrap();
+    lit(t, true)
+}
+/// `sommes` : contrôle aussi les deux sommes, que tous les logiciels n'écrivent pas pareil.
+fn lit(t: &str, sommes: bool) -> Jed {
+    let (a, b) = (t.find('\x02').unwrap_or(0), t.find('\x03').unwrap_or(t.len()));
+    if sommes {
+        let somme = t.as_bytes()[a..=b].iter().fold(0u16, |s, x| s.wrapping_add(*x as u16));
+        assert_eq!(u16::from_str_radix(&t[b + 1..b + 5], 16).unwrap(), somme, "somme du fichier");
+    }
+    let champs: Vec<&str> = t[a..b].split('*').skip(1).map(str::trim).collect();
+    let qf: usize = champs.iter().find_map(|c| c.strip_prefix("QF")).map_or(2194, |q| q.parse().unwrap());
     let mut f = vec![champs.contains(&"F1"); qf];
     for c in champs.iter().filter(|c| c.starts_with('L')) {
         let (p, v) = c[1..].split_once(char::is_whitespace).unwrap();
@@ -21,9 +27,11 @@ fn lit_jed(t: &str) -> Jed {
             f[p + i] = x == '1';
         }
     }
-    let somme = f.chunks(8).fold(0u16, |s, o| s.wrapping_add(o.iter().enumerate().map(|(i, b)| (*b as u16) << i).sum()));
-    let ecrite = champs.iter().find(|c| c.len() == 5 && c.starts_with('C')).unwrap();
-    assert_eq!(u16::from_str_radix(&ecrite[1..], 16).unwrap(), somme, "somme des fusibles");
+    if sommes {
+        let somme = f.chunks(8).fold(0u16, |s, o| s.wrapping_add(o.iter().enumerate().map(|(i, b)| (*b as u16) << i).sum()));
+        let ecrite = champs.iter().find(|c| c.len() == 5 && c.starts_with('C')).unwrap();
+        assert_eq!(u16::from_str_radix(&ecrite[1..], 16).unwrap(), somme, "somme des fusibles");
+    }
     Jed { f }
 }
 
@@ -58,7 +66,7 @@ struct Puce {
 }
 impl Puce {
     fn neuve(j: Jed) -> Puce {
-        let f = j.f;
+        let mut f = j.f;
         let (mut cols, mut m) = (vec![], vec![]);
         let mele = |a: Vec<usize>, b: Vec<usize>| a.into_iter().zip(b).flat_map(|(x, y)| [x, y]).collect::<Vec<_>>();
         let (w, ra, v10, oe) = match f.len() {
@@ -66,8 +74,11 @@ impl Puce {
                 let p20 = n == 2706;
                 let w = if p20 { 40 } else { 32 };
                 let z = w * 64;
+                // un terme mis hors service ne passe jamais
+                for r in (0..64).filter(|r| !f[z + 80 + r]).collect::<Vec<_>>() {
+                    f[r * w..(r + 1) * w].fill(false);
+                }
                 let (xor, ac1, syn, ac0) = (&f[z..z + 8], &f[z + 72..z + 80], f[z + 144], f[z + 145]);
-                assert!(f[z + 80..z + 144].iter().all(|x| *x), "termes tous en service");
                 let o: Vec<usize> = if p20 { (15..=22).rev().collect() } else { (12..=19).rev().collect() };
                 let mil = |a: usize, b: usize| o[a..b].to_vec();
                 let mode = match (syn, ac0) { (true, false) => 's', (true, true) => 'c', (false, true) => 'r', _ => panic!("mode invalide") };
@@ -345,4 +356,91 @@ fn le_jed_fait_ce_que_montre_la_simulation() {
         println!("{f} : {bons} montages, refusés {refus:?}");
         assert!(bons > 150, "{f} : {bons}");
     }
+}
+
+/// Le .jed relu en équations puis refabriqué doit donner une puce qui se comporte pareil, broche par broche.
+fn memes_puces(a: &str, b: &str, h: &mut Hasard, texte: &str) {
+    let (mut p, mut q) = (Puce::neuve(lit(a, false)), Puce::neuve(lit_jed(b)));
+    let mut ext: Vec<bool> = (0..30).map(|_| h.n(2) == 0).collect();
+    if p.ra {
+        ext[1] = true;
+    }
+    if p.oe > 0 {
+        ext[p.oe] = false;
+    }
+    // un premier passage relève les horloges de la 20RA10
+    for tour in 0..80 {
+        if tour > 0 {
+            if h.n(3) == 0 && !p.ra {
+                p.front(&ext);
+                q.front(&ext);
+            } else {
+                let i = 2 + h.n(22);
+                ext[i] = !ext[i];
+            }
+        }
+        p.pose(&ext);
+        q.pose(&ext);
+        assert_eq!(p.stable, q.stable, "{texte}");
+        if !p.stable {
+            return;
+        }
+        let ((v, z, ..), (w, y, ..)) = (p.broches(&ext), q.broches(&ext));
+        assert_eq!((v, z), (w, y), "tour {tour}\n{texte}");
+    }
+}
+
+#[test]
+fn un_jed_relu_redonne_la_meme_puce() {
+    let mut h = Hasard(1789);
+    let mut mem = Memoire::default();
+    for f in ["16V8", "20V8", "22V10", "20RA10"] {
+        let (mut bons, mut identiques) = (0, 0);
+        for k in 0..500 {
+            let t = montage(&mut h, f);
+            let a = analyse(&t, &mut mem);
+            if a.erreurs > 0 || a.sorties.is_empty() {
+                continue;
+            }
+            let un = logigal::jed::jed(&a).unwrap();
+            let relu = logigal::relecture::relit(&un, k % 2 == 0).unwrap_or_else(|e| panic!("{e}\n{t}"));
+            let b = analyse(&relu, &mut mem);
+            assert!(b.diag.is_empty(), "{:#?}\n{t}\n---\n{relu}", b.diag);
+            let deux = logigal::jed::jed(&b).unwrap();
+            memes_puces(&un, &deux, &mut h, &format!("{t}\n---\n{relu}"));
+            bons += 1;
+            identiques += (lit_jed(&un).f == lit_jed(&deux).f) as usize;
+        }
+        println!("{f} : {bons} relus, {identiques} fusible par fusible");
+        assert!(bons > 150, "{f} : {bons}");
+    }
+}
+
+/// Fichiers .jed venus d'ailleurs : LOGIGAL_JED=<dossier> cargo test -p logigal --test fusibles -- --ignored --nocapture
+#[test]
+#[ignore]
+fn jed_d_un_autre_logiciel() {
+    let (mut h, mut mem, mut n, mut bons) = (Hasard(1815), Memoire::default(), 0, 0);
+    let mut dossiers = vec![std::path::PathBuf::from(std::env::var("LOGIGAL_JED").unwrap())];
+    while let Some(d) = dossiers.pop() {
+        for p in std::fs::read_dir(d).unwrap().map(|x| x.unwrap().path()) {
+            if p.is_dir() {
+                dossiers.push(p);
+            } else if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("jed")) {
+                n += 1;
+                let brut = std::fs::read(&p).unwrap();
+                let t: String = brut.iter().map(|b| *b as char).collect();
+                let relu = match logigal::relecture::relit(&t, true) {
+                    Ok(r) => r,
+                    Err(e) => { println!("{} : {e}", p.display()); continue; }
+                };
+                let a = analyse(&relu, &mut mem);
+                match logigal::jed::jed(&a) {
+                    Err(_) => println!("{} : {:?}\n{relu}", p.display(), a.diag),
+                    Ok(d) => { memes_puces(&t, &d, &mut h, &relu); bons += 1; }
+                }
+            }
+        }
+    }
+    println!("{bons} sur {n}");
 }

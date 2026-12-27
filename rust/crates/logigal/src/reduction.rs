@@ -137,9 +137,13 @@ pub fn reduit(e: &E) -> Option<Reduite> {
         let off: Vec<bool> = on.iter().zip(&dc).map(|(v, d)| !v && !d).collect();
         (couvre(n, &on, &dc), couvre(n, &off, &dc))
     } else {
-        let on = developpe(e, false, &pos)?;
-        let off = developpe(e, true, &pos)?;
-        (agrandit(&on, &off, vars.len()), agrandit(&off, &on, vars.len()))
+        match (developpe(e, false, &pos), developpe(e, true, &pos)) {
+            (Some(on), Some(off)) => (agrandit(&on, &off, vars.len()), agrandit(&off, &on, vars.len())),
+            // un seul sens abordable : on le garde tel qu'il est écrit, et l'autre ne sera jamais le plus court
+            (Some(on), None) => { let trop = vec![Cube::TOUT; on.len() + PLAFOND]; (on, trop) }
+            (None, Some(off)) => { let trop = vec![Cube::TOUT; off.len() + PLAFOND]; (trop, off) }
+            _ => return None,
+        }
     };
     let rend = |l: Vec<Cube>| l.into_iter().map(|c| (0..vars.len()).filter(|i| c.soin >> i & 1 == 1).map(|i| (vars[i], c.val >> i & 1 == 1)).collect()).collect();
     Some(Reduite { direct: rend(a), inverse: rend(b) })
