@@ -1,0 +1,32 @@
+# 8-bit bus register with three-state outputs
+# The commands after a dot act on every output
+chip GAL22V10
+
+pin 1  = H                 # clock, set by the chip
+pin 2..9 = D0..D7
+pin 10 = /LOAD
+pin 11 = /READ
+pin 13 = /RESET
+pin 14..21 = Q0..Q7
+pin 23 = EMPTY
+
+group input = D7..D0
+group value = Q7..Q0
+
+Q0 := (LOAD and D0) or (not LOAD and Q0)
+Q1 := (LOAD and D1) or (not LOAD and Q1)
+Q2 := (LOAD and D2) or (not LOAD and Q2)
+Q3 := (LOAD and D3) or (not LOAD and Q3)
+Q4 := (LOAD and D4) or (not LOAD and Q4)
+Q5 := (LOAD and D5) or (not LOAD and Q5)
+Q6 := (LOAD and D6) or (not LOAD and Q6)
+Q7 := (LOAD and D7) or (not LOAD and Q7)
+EMPTY = value = 0
+
+value.enable = READ          # off when nobody reads
+value.reset  = RESET         # immediate clear
+
+test input=0xA5 LOAD clock -> value=Z EMPTY=0
+test READ                    -> value=0xA5
+test input=0xFF READ clock -> value=0xA5
+test RESET READ              -> value=0 EMPTY=1

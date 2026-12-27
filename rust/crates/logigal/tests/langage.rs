@@ -1,0 +1,97 @@
+use logigal::langage::{analyse, Diag, Gravite, Mode};
+use logigal::Atelier;
+
+fn diags(t: &str) -> Vec<Diag> {
+    analyse(t, &mut Default::default()).diag
+}
+fn dit(t: &str, l: usize, morceau: &str) {
+    let d = diags(t);
+    assert!(d.iter().any(|d| d.l == l && (d.msg.contains(morceau) || d.aide.contains(morceau))), "« {morceau} » attendu ligne {l}, reçu {d:#?}");
+}
+
+#[test]
+fn exemples() {
+    for (langue, l) in [("fr", logigal::EXEMPLES_FR), ("en", logigal::EXEMPLES_EN)] {
+        for (i, (nom, t)) in l.iter().enumerate() {
+            let mut a = Atelier::default();
+            let (n, r) = { let b = a.analyse(t); (b.analyse.diag.clone(), b.essais.iter().map(|e| (e.l, e.bon, e.faux.clone())).collect::<Vec<_>>()) };
+            if i == 4 {
+                assert_eq!(n.iter().filter(|d| d.grave == Gravite::Erreur).count(), 5, "{langue} {nom} {n:#?}");
+                assert!(a.jed().is_err());
+            } else {
+                assert!(n.is_empty(), "{langue} {nom} {n:#?}");
+                assert!(!r.is_empty() && r.iter().all(|r| r.1), "{langue} {nom} {r:?}");
+                a.jed().unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn fautes_expliquees() {
+    dit("puce 16V8\nbroche 2 = A\nbroche 10 = B", 2, "La broche 10 est la masse");
+    dit("puce 16V8\nbroche 2, 3 = A", 1, "2 broches mais 1 nom");
+    dit("puce 74LS00", 0, "n'est pas dans la liste");
+    dit("puce 16V8\nbroche 2 = ALPHA\nbroche 19 = S\nS = ALPHE", 3, "Voulais-tu écrire « ALPHA »");
+    dit("puce 16V8\nbroche 2 = A\nA = 1", 2, "toujours une entrée");
+    dit("puce 16V8\nbroche 2 = A\nbroche 12 = S\nbroche 13 = T\nS = A\nT = S", 2, "ne peut pas être relu");
+    dit("puce 16V8\nbroche 2 = A\nbroche 12 = S\nS = (A", 3, "Il manque « ) » à la fin");
+    dit("puce 16V8\nbroche 2 = A\nbroche 12 = S\nS = A @ A", 3, "Le signe « @ »");
+    dit("puce 16V8\nbroche 2..5 = A3..A0\ngroupe g = A3..A0\nbroche 12 = S\nS = g = 16", 4, "0xF au plus");
+    dit("puce 16V8\nbroche 2..4 = A7..A5\ngroupe g = A7..A5\nbroche 12 = S\nS = g dans 0x10..0x3F", 4, "entre deux pas");
+    dit("puce 16V8\nbroche 1 = A\nbroche 12 = S\nS := A", 1, "sert d'horloge");
+    dit("puce 16V8\nbroche 2 = A\nbroche 12 = S\nS := A\nS.raz = A", 4, "pas de remise commandée");
+    dit("puce 16V8\nbroche 2 = A\nbroche 12 = S\nS := A\nS.valide = A", 4, "la broche 11 qui valide");
+    dit("puce 16V8\nbroche 2 = A\nbroche 12 = S\nS = A\nS.raz = A", 4, "n'a pas de mémoire");
+    dit("puce 16V8\nbroche 2 = A\nbroche 12 = S\nS = A\nS.vlide = A", 4, "n'existe pas");
+    dit("puce 20RA10\nbroche 2 = A\nbroche 14 = S\nS := A", 3, "n'a pas d'horloge");
+    dit("puce 22V10\nbroche 2 = A\nbroche 14, 15 = S, T\nS := A\nT := A\nS.raz = A", 4, "toutes les mémoires");
+    dit("puce 22V10\nbroche 2, 3 = A, B\nbroche 14 = S\nS = A\nS.valide = A ou B", 4, "un seul terme");
+    dit("puce 22V10\nbroche 2 = A\nbroche 14 = S\nS = A\nessai A=1", 4, "ne vérifie rien");
+    dit("puce 22V10\nbroche 2 = A\nbroche 14 = S\nS = A\nessai A=1 -> A=1", 4, "n'est pas une sortie");
+    dit("puce 16V8\nbroche 2 = A\nbroche 12 = S\ntable A -> S\n 0 -> 1", 3, "1 cas de la table");
+    dit("broche 2 = A", 0, "Aucune ligne « puce »");
+    assert!(diags("").iter().all(|d| d.grave == Gravite::Avis));
+}
+
+#[test]
+fn positions_en_utf16() {
+    // é compte pour un, 𝄞 pour deux
+    let d = diags("puce 16V8\nbroche 2 = É\nbroche 12 = S\nS = É et ZUT # 𝄞");
+    assert_eq!((d[0].l, d[0].c, d[0].n), (3, 9, 3));
+}
+
+#[test]
+fn mots_anglais_restent_des_noms() {
+    // un signal peut s'appeler RESET, TEST, PIN ou CLOCK
+    let d = diags("chip 22V10\npin 2..5 = RESET, TEST, PIN, CLOCK\npin 14 = CHIP\nCHIP = RESET and TEST and PIN and CLOCK\ntest RESET TEST PIN CLOCK -> CHIP");
+    assert!(d.is_empty(), "{d:#?}");
+}
+
+#[test]
+fn modes() {
+    let m = |t: &str| analyse(&format!("puce 16V8\nbroche 2 = A\nbroche 13, 14 = S, T\n{t}"), &mut Default::default()).mode;
+    assert_eq!(m("S = A"), Mode::Simple);
+    assert_eq!(m("S = A\nT = S"), Mode::Complexe);
+    assert_eq!(m("S = A\nS.valide = A"), Mode::Complexe);
+    assert_eq!(m("S := A"), Mode::Registre);
+}
+
+/// Rien de ce qu'on tape ne doit faire tomber l'analyse, même coupé au milieu.
+#[test]
+fn texte_coupe_n_importe_ou() {
+    for (_, t) in logigal::EXEMPLES_FR {
+        let mut a = Atelier::default();
+        for i in (0..t.len()).filter(|i| t.is_char_boundary(*i)) {
+            a.analyse(&t[..i]);
+            let _ = a.jed();
+        }
+        for i in (0..t.len()).step_by(3).filter(|i| t.is_char_boundary(*i) && t.is_char_boundary(i + 2)) {
+            a.analyse(&format!("{}{}", &t[..i], &t[(i + 2).min(t.len())..]));
+        }
+    }
+    for t in ["= = =", "table", "table ->", "essai", "groupe", "groupe a = ", "variable x =", ".", "/", "A.", "A..", "broche", "broche 0 = A", "broche 1..99999999999999999999 = A", "puce", "puce 22", "puce 22 V10", "-> 1", "autres -> 1", "A..B.raz = C", "0x", "table A -> S\n-> 1"] {
+        diags(t);
+        diags(&format!("puce 16V8\nbroche 2 = A\nbroche 12 = S\n{t}"));
+    }
+}

@@ -1,0 +1,47 @@
+//! Fenêtre des équations GAL : passerelle entre l'interface (ui/js/logigal.js) et la bibliothèque `logigal`.
+use logigal::{puces, Atelier, Geste};
+use serde_json::{json, Value};
+use std::sync::Mutex;
+use tauri::{AppHandle, Manager, State};
+
+/// Le texte en cours et sa simulation.
+#[derive(Default)]
+pub struct Equations(Mutex<Atelier>);
+
+#[tauri::command]
+pub fn logigal_puces() -> Value {
+    json!({ "familles": puces::FAMILLES, "references": puces::references() })
+}
+
+/// Hors du fil de la fenêtre : une équation très longue peut demander un moment.
+#[tauri::command]
+pub async fn logigal_analyse(app: AppHandle, texte: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let etat = app.state::<Equations>();
+        let mut a = etat.0.lock().unwrap_or_else(|e| e.into_inner());
+        serde_json::to_value(a.analyse(&texte)).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn logigal_geste(etat: State<Equations>, nom: &str, signal: usize, valeur: bool) -> Result<Value, String> {
+    let g = match nom {
+        "niveau" => Geste::Niveau(signal, valeur),
+        "horloge" => Geste::Horloge,
+        _ => Geste::Repos,
+    };
+    serde_json::to_value(etat.0.lock().unwrap_or_else(|e| e.into_inner()).geste(g)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn logigal_jed(etat: State<Equations>) -> Result<String, String> {
+    etat.0.lock().unwrap_or_else(|e| e.into_inner()).jed()
+}
+
+/// Montages d'exemple, en français ou en anglais : (titre, texte).
+#[tauri::command]
+pub fn logigal_exemples(langue: &str) -> [(&'static str, &'static str); 5] {
+    if langue == "fr" { logigal::EXEMPLES_FR } else { logigal::EXEMPLES_EN }
+}

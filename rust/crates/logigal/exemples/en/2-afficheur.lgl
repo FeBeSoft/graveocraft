@@ -1,0 +1,27 @@
+# Hexadecimal digit to 7 segments, common cathode
+chip ATF16V8B
+
+pin 2..5   = D3..D0
+pin 19..13 = SEG_1..SEG_7  # segments a, b, c, d, e, f, g
+
+table D3..D0 -> SEG_1..SEG_7
+  0  -> 1111110
+  1  -> 0110000
+  2  -> 1101101
+  3  -> 1111001
+  4  -> 0110011
+  5  -> 1011011
+  6  -> 1011111
+  7  -> 1110000
+  8  -> 1111111
+  9  -> 1111011
+  10 -> 1110111
+  11 -> 0011111
+  12 -> 1001110
+  13 -> 0111101
+  14 -> 1001111
+  15 -> 1000111
+
+group digit = D3..D0
+test digit=1 -> SEG_1=0 SEG_2=1 SEG_3=1 SEG_7=0
+test digit=8 -> SEG_1=1 SEG_7=1

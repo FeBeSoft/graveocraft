@@ -599,12 +599,12 @@ const confirmOp = async (title, message, ok = 'Continuer') => !A().confirm || (a
 /* ===================== fichiers ===================== */
 const IMG_EXT = 'gci';   // image GravéoCraft (.gcimg accepté à l'ouverture, ancien nom)
 const isImg = n => /\.(gci|gcimg)$/i.test(n);
-const OPEN_FILTERS = [['Images mémoire et projets', ['gci', 'gcp', 'bin', 'hex', 'ihx', 'jed', 'rom', 'eep', 'gcimg']], ['Image GravéoCraft (.gci)', ['gci', 'gcimg']], ['Projet GravéoCraft (.gcp)', ['gcp']], ['Configuration (.json)', ['json']], ['Tous les fichiers', ['*']]];
+const OPEN_FILTERS = [['Images mémoire et projets', ['gci', 'gcp', 'bin', 'hex', 'ihx', 'jed', 'rom', 'eep', 'lgl', 'gcimg']], ['Image GravéoCraft (.gci)', ['gci', 'gcimg']], ['Projet GravéoCraft (.gcp)', ['gcp']], ['Configuration (.json)', ['json']], ['Tous les fichiers', ['*']]];
 /** Note un refus d'ouverture au journal et le rend, pour l'afficher dans la fenêtre d'ouverture. */
 const refuse = (kind, msg) => { log(kind, msg); return msg; };
-const SAVE_LABELS = { log: 'Journal', hex: 'Intel HEX', jed: 'JEDEC', gci: 'Image GravéoCraft', gcp: 'Projet GravéoCraft', txt: 'Texte', json: 'Configuration' };
+const SAVE_LABELS = { log: 'Journal', hex: 'Intel HEX', jed: 'JEDEC', gci: 'Image GravéoCraft', gcp: 'Projet GravéoCraft', txt: 'Texte', json: 'Configuration', lgl: 'Équations LogiGAL' };
 async function cmdOpen() {
-  await openWith('Ouvrir un fichier, une image ou un projet', (f, bytes) => /\.gcp$/i.test(f.name) ? openProject(f.path, bytes) : loadIntoBuffer(f.name, f.path, bytes));
+  await openWith('Ouvrir un fichier, une image ou un projet', (f, bytes) => /\.gcp$/i.test(f.name) ? openProject(f.path, bytes) : /\.lgl$/i.test(f.name) ? window.GC_LOGIGAL.recoit(f, bytes) : loadIntoBuffer(f.name, f.path, bytes));
 }
 /** Charge un .bin / .hex / .gci dans le tampon (annulable) ; rend le motif en cas de refus. */
 async function loadIntoBuffer(name, path, bytes) {
@@ -977,10 +977,10 @@ async function saveOut(cmd, args) {
   } catch (e) { fileFail("Échec de l'enregistrement", e); throw e; }
 }
 /** Choisit un fichier, le lit puis le confie à `use(fichier, octets)`, qui rend un motif s'il le refuse. Rend le fichier, ou null (annulé, refusé, illisible). */
-async function openWith(title, use) {
+async function openWith(title, use, filters = OPEN_FILTERS) {
   fileStart('open'); filePick();
   try {
-    const f = await invoke('open_file', { title: tr(title), filters: OPEN_FILTERS.map(([l, e]) => [tr(l), e]) });
+    const f = await invoke('open_file', { title: tr(title), filters: filters.map(([l, e]) => [tr(l), e]) });
     if (!f) { sav.on = ''; closeWnd('wSave'); return null; }
     const bad = await use(f, Uint8Array.from(f.bytes));
     if (bad) { fileFail("Échec de l'ouverture", bad); return null; }
@@ -1192,7 +1192,7 @@ const cmdIdentify = () => run('Identification', [['now', 'Recherche I²C']], asy
 });
 
 const CMDS = {
-  open: cmdOpen, save: cmdSave, saveAs: cmdSaveAs, saveImage: cmdSaveImage, saveProject: () => saveProject(false), saveProjectAs: () => saveProject(true), closeProject, compareFile: cmdCompareFile, fill: cmdFill, find: cmdFind,
+  equations: () => window.GC_LOGIGAL.ouvre(), open: cmdOpen, save: cmdSave, saveAs: cmdSaveAs, saveImage: cmdSaveImage, saveProject: () => saveProject(false), saveProjectAs: () => saveProject(true), closeProject, compareFile: cmdCompareFile, fill: cmdFill, find: cmdFind,
   goto: () => { $('gotoAddr').focus(); $('gotoAddr').select(); },
   identify: cmdIdentify, read: cmdRead, blank: cmdBlank, verify: cmdVerify,
   erase: () => runProgram({ erase: true, label: 'Effacement' }),
@@ -1677,6 +1677,7 @@ const HELP = {
   signets: ['Signets, recherche, structure', `<p>Bouton <b>Signets</b> de la barre du tampon. Trois onglets :</p><p><b>Signets</b> : des repères nommés sur une adresse ou une plage (${kb('Ctrl B')}), soulignés en couleur dans le tampon. Ils sont gardés dans les projets et les images .gci.</p><p><b>Recherche</b> : la liste des occurrences, avec les octets autour.</p><p><b>Structure</b> : un modèle décode les zones connues d'une ROM (vecteurs Z80, 8051, 6502, 68000, en-tête MSX, ROM d'extension PC…) et vérifie les valeurs attendues. Les modèles sont dans library\\templates.json : on peut en ajouter.</p>`],
   inspecteur: ['Inspecteur', `<p>Bouton à droite des flèches annuler / rétablir, ou ${kb('Ctrl I')}. La fenêtre montre les octets à partir du curseur lus de plusieurs façons : sur 8 bits (non signé, signé, binaire, caractère), puis sur 16 et 32 bits, octet faible d'abord (Z80, 8051, x86, AVR) ou octet fort d'abord (68000), en entier ou en flottant.</p><p>Exemple : <span class="mono">00 C0</span> se lit <span class="mono">C000</span> octet faible d'abord, une adresse de saut Z80.</p><p>Taper une valeur puis ${kb('Entrée')} écrit les octets correspondants ; ${kb('Ctrl Z')} annule.</p>`],
   serie: ['Programmation en série', `<p>Bouton <b>Série</b> de la barre d'outils. Pour programmer plusieurs puces identiques, chacune avec son numéro de série : adresse dans le tampon, format (binaire octet faible ou fort d'abord, BCD, texte décimal ou hexadécimal), taille, premier numéro et pas.</p><p>Pour chaque puce : GravéoCraft place le numéro dans le tampon, écrit toute la puce, vérifie, puis passe au numéro suivant et attend la puce suivante (${kb('Entrée')}). Pour les EEPROM I²C, il peut détecter tout seul qu'une puce a été retirée puis remise.</p><p>En cas d'échec : refaire le même numéro, le passer, ou arrêter. Le prochain numéro est gardé dans les réglages et dans le projet, pour reprendre plus tard. La zone du numéro reprend son contenu d'origine à la fin.</p>`],
+  equations: ['Équations GAL', `<p>Bouton <b>Équations</b> de la barre d'outils, ou ${kb('Ctrl E')}. Cette fenêtre remplace la programmation : on y écrit les équations d'une GAL en langage LogiGAL, on les essaie à l'écran, puis on en tire le fichier .jed.</p><p>La liste de gauche dit ce que GravéoCraft sait faire de chaque puce : vert, il la programme ; orange, le TOP853 le peut mais le pilote n'est pas encore écrit ; rouge, le TOP853 ne la connaît pas. Le .jed des 16V8, 20V8, 22V10 et 20RA10 se crée quelle que soit la couleur, pour servir avec un autre programmateur.</p><p><b>Vers puce</b> place le .jed dans le tampon et revient à la programmation. Rien n'est écrit dans la puce tant que tu ne cliques pas sur <b>Programmer</b>.</p><p>Le langage est résumé dans l'onglet <b>LogiGAL</b> de la fenêtre (${kb('F1')}), et ${kb('Ctrl Espace')} propose la suite pendant que tu écris. Les équations s'enregistrent dans un fichier .lgl.</p>`],
   rapport: ['Rapport de programmation', `<p>Après la programmation d'une puce marquée « Même famille », GravéoCraft propose un rapport : puce, résultat, versions et dernières lignes du journal. Tu peux y ajouter le marquage lu sur la puce et une remarque. Si tu veux être cité dans les remerciements, ajoute ton nom ou un pseudo : c'est facultatif.</p><p>Il ne contient ni les données de la puce, ni tes dossiers. <b>Envoyer</b> le transmet à FeBe par le site graveocraft.fe-be.fr. Sans connexion, <b>Préparer l'e-mail</b> enregistre le fichier puis ouvre ta messagerie : joins le fichier et envoie-le. Rien ne part tout seul.</p><p>Un rapport déjà envoyé n'est plus proposé pour la même puce, sauf une réussite après un échec. Coche <b>Ignorer cette puce</b> pour ne plus en avoir pour ce modèle, ou décoche l'option dans Options › Opérations › Rapport.</p>`],
   projets: ['Projets', `<p>Un projet (.gcp) garde ensemble la puce, le fichier source (son chemin, pas une copie), les options du tampon et des opérations, les réglages du programmateur, les signets et le modèle de structure.</p><p>À l'ouverture, GravéoCraft choisit la puce, recharge le fichier (même s'il a été recompilé entre-temps) et remet les options. Si le tampon n'a pas de fichier (lecture d'une puce), ses données sont gardées dans le projet.</p><p>Menu de la flèche à droite d'Enregistrer : Enregistrer le projet, Enregistrer le projet sous, Fermer le projet.</p>`],
   comparaison: ['Comparaison', `<p>Source à gauche, puce (ou fichier) à droite, différences en rouge, liste des adresses à droite. Précédente / Suivante parcourent les divergences.</p><p>« Reprogrammer les octets différents » réécrit seulement ces octets puis vérifie.</p>`],
@@ -1708,6 +1709,8 @@ function contextHelp() {
 /* ===================== clavier ===================== */
 addEventListener('keydown', e => {
   if ($('dlg').classList.contains('open')) return;
+  if (window.GC_LOGIGAL?.actif) return window.GC_LOGIGAL.touche(e);
+  if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e') { e.preventDefault(); CMDS.equations(); return; }
   if (e.key === 'F1') { e.preventDefault(); openHelp(contextHelp()); return; }
   const inField = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName);
   const fk = { F2: 'identify', F5: 'read', F6: 'blank', F7: 'erase', F8: 'program', F9: 'verify', F10: 'auto' }[e.key];
@@ -1730,6 +1733,15 @@ addEventListener('keydown', e => {
   if (e.key === 'Home' && document.activeElement !== $('hex')) { e.preventDefault(); S.page = 0; renderPage(); }
   if (e.key === 'End' && document.activeElement !== $('hex')) { e.preventDefault(); S.page = pages() - 1; renderPage(); }
 });
+
+/* ===================== ce que js/logigal.js utilise ===================== */
+window.GC_APP = {
+  invoke, esc, tr, log, dialog, saveOut, openWith, pickChip, loadIntoBuffer, saveSettings,
+  reglages: A, puces: () => S.devices, occupe: () => S.busy,
+  /** Le tampon va être remplacé : on prévient s'il contient des changements. */
+  quitteTampon: async () => await leaveEdit() && (!S.modified || confirmOp('Tampon modifié', 'Les changements du tampon ne sont pas enregistrés. Le remplacer ?', 'Remplacer')),
+  retour: () => { renderAll(); $('hex').focus({ preventScroll: true }); },
+};
 
 /* ===================== démarrage ===================== */
 (async () => {

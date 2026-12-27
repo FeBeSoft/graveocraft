@@ -1,0 +1,32 @@
+# Registre 8 bits pour un bus, avec sorties trois états
+# Les trois commandes après un point agissent sur toutes les sorties
+puce GAL22V10
+
+broche 1  = H                 # horloge, imposée par la puce
+broche 2..9 = D0..D7
+broche 10 = /CHARGE
+broche 11 = /LECTURE
+broche 13 = /RESET
+broche 14..21 = Q0..Q7
+broche 23 = VIDE
+
+groupe entrée = D7..D0
+groupe valeur = Q7..Q0
+
+Q0 := (CHARGE et D0) ou (non CHARGE et Q0)
+Q1 := (CHARGE et D1) ou (non CHARGE et Q1)
+Q2 := (CHARGE et D2) ou (non CHARGE et Q2)
+Q3 := (CHARGE et D3) ou (non CHARGE et Q3)
+Q4 := (CHARGE et D4) ou (non CHARGE et Q4)
+Q5 := (CHARGE et D5) ou (non CHARGE et Q5)
+Q6 := (CHARGE et D6) ou (non CHARGE et Q6)
+Q7 := (CHARGE et D7) ou (non CHARGE et Q7)
+VIDE = valeur = 0
+
+valeur.valide = LECTURE       # coupées quand personne ne lit
+valeur.raz    = RESET         # remise à zéro immédiate
+
+essai entrée=0xA5 CHARGE horloge -> valeur=Z VIDE=0
+essai LECTURE                    -> valeur=0xA5
+essai entrée=0xFF LECTURE horloge -> valeur=0xA5
+essai RESET LECTURE              -> valeur=0 VIDE=1

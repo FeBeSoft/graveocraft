@@ -53,3 +53,30 @@ Aucun pilote trouvé : place gc_driver_
 .dll dans drivers\
 \ à côté de GraveoCraft.exe.
 /* {0} octets à partir de 0x{1} */\nconst unsigned char data[{2}] = {\n{3}\n};
+S = A et (B ou non C)
+S = A and (B or not C)
+groupe adresse = A15..A11
+group address = A15..A11
+adresse dans 0x8000..0x9FFF
+address in 0x8000..0x9FFF
+variable accès = RD ou WR
+let access = RD or WR
+essai COMPTE horloge -> valeur=1
+test COUNT clock -> value=1
+chip pin and or xor not in group let test
+puce broche et ou oux non dans groupe variable essai
+data-h="1" title="Donner un front d'horloge"
+title="Sortie, broche {0}"
+x02\nGraveoCraft LogiGAL {0}\nDevice: {1}\nN fuse map: galette\n{2}
+Décodeur d'adresses
+Registre 8 bits trois états
+Address decoder
+7-segment display
+4-bit counter
+8-bit three-state register
+With mistakes
+Lattice, National, SGS-Thomson
+Atmel
+Lattice
+National
+famille connue

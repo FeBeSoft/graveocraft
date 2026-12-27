@@ -1,0 +1,17 @@
+# Le même genre de décodeur, avec des fautes courantes
+puce ATF16V8B
+
+broche 1..5 = A15..A11
+broche 6    = /MREQ
+broche 7    = /RD
+broche 9    = RESET
+broche 10   = INT
+broche 19   = /ROM_CS
+broche 18   = /RAM_CS
+
+groupe adresse = A15..A11
+
+ROM_CS = MRQ et adresse dans 0x0000..0x7FFF
+RAM_CS = MREQ et (RD ou adresse dans 0x8000..0x83FF
+ROM_CS = RD
+RD     = MREQ

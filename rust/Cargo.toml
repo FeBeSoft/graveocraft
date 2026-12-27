@@ -1,3 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/gc-plugin-api", "crates/gc-host", "top853-core", "drivers/top853", "app-tauri/src-tauri"]
+members = ["crates/gc-plugin-api", "crates/gc-host", "crates/galette", "crates/logigal", "top853-core", "drivers/top853", "app-tauri/src-tauri"]
+
+# la réduction des équations se refait à chaque frappe : optimisée même en développement
+[profile.dev.package.logigal]
+opt-level = 2

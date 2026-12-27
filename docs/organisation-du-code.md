@@ -11,6 +11,8 @@ GraveoCraft\
 ├─ rust\                          code source (workspace Cargo)
 │  ├─ crates\gc-plugin-api\       contrat entre GraveoCraft et les DLL (ABI v3)
 │  ├─ crates\gc-host\             chargement des DLL, emplacements des dossiers
+│  ├─ crates\logigal\             langage LogiGAL : lecture, réduction, simulation, fichier .jed des GAL
+│  ├─ crates\galette\             pose des fusibles des GAL (Simon Frankau, MIT)
 │  ├─ top853-core\                protocole du TOP853 (relevé sur TopWin6)
 │  ├─ drivers\top853\             DLL du TOP853 : devices.csv, photo.png, fiche, réglages, routines
 │  ├─ app-tauri\src-tauri\        application (Rust, Tauri 2)

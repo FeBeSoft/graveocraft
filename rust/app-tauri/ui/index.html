@@ -6,6 +6,7 @@
 <title>GravéoCraft</title>
 <link rel="icon" type="image/png" href="img/favicon-32.png">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/logigal.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute"><defs>
@@ -61,6 +62,8 @@
 <symbol id="i-people" viewBox="0 0 24 24"><circle cx="8.6" cy="7.7" r="3.1"/><path d="M2.5 19.5c0-4 2.6-6.4 6.1-6.4s6.1 2.4 6.1 6.4"/><circle cx="16.8" cy="8.6" r="2.4"/><path d="M16.6 13.2c3 0 4.9 2 4.9 5.2"/></symbol>
 <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.6 3.4 12 2.4 7.7 4.8 4.3 8.6 3.8 12 7.2 15.4 3.8 19.2 4.3 21.6 7.7 20.6 12z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="m7.5 7-5 5 5 5M16.5 7l5 5-5 5M13.8 5l-3.6 14"/></symbol>
+  <symbol id="i-eq" viewBox="0 0 24 24"><path d="M3 7h6M3 17h6"/><path d="M9 4h4a8 8 0 0 1 0 16H9z"/><path d="M20.5 12H22"/></symbol>
+  <symbol id="i-front" viewBox="0 0 24 24"><path d="M3 18h6V6h6v12h6"/><path d="m6.5 11 2.5-3 2.5 3" transform="translate(0 2)"/></symbol>
 </defs></svg>
 
 <div class="app">
@@ -86,6 +89,9 @@
       <button class="tb" data-cmd="fill" title="Remplir le tampon"><svg class="big"><use href="#i-fill"/></svg><span class="lbl">Remplir</span></button>
       <button class="tb" data-cmd="goto" title="Aller à une adresse (Ctrl G)"><svg class="big"><use href="#i-goto"/></svg><span class="lbl">Aller à</span></button>
       <button class="tb" data-cmd="find" title="Chercher des octets ou un texte (Ctrl F)"><svg class="big"><use href="#i-find"/></svg><span class="lbl">Chercher</span></button>
+    </div></div>
+    <div class="tgroup"><span class="glabel">Créer</span><div class="row">
+      <button class="tb" data-cmd="equations" title="Écrire les équations d'une GAL et fabriquer son .jed (Ctrl E)"><svg class="big"><use href="#i-eq"/></svg><span class="lbl">Équations</span></button>
     </div></div>
     <div class="tbright">
       <button class="pill off" id="connPill" title="Programmateur"></button>
@@ -194,6 +200,53 @@
     <span class="s" id="sbDriver"></span>
     <span class="s">GravéoCraft <b id="sbVer"></b></span>
   </footer>
+</div>
+
+<!-- ===== équations GAL (LogiGAL) : remplace la fenêtre de programmation, voir js/logigal.js ===== -->
+<div class="app" id="gal" hidden>
+  <nav class="toolbar" aria-label="Équations GAL">
+    <div class="tgroup"><span class="glabel">Retour</span><div class="row">
+      <button class="tb" id="lg-retour" title="Revenir à la programmation (Ctrl E)"><svg class="big"><use href="#i-back"/></svg><span class="lbl">Programmer</span></button>
+    </div></div>
+    <div class="tgroup"><span class="glabel">Équations</span><div class="row">
+      <button class="tb" id="lg-neuf" title="Commencer un nouveau texte"><svg class="big"><use href="#i-file"/></svg><span class="lbl">Nouveau</span></button>
+      <button class="tb" id="lg-ouvre" title="Ouvrir un fichier LogiGAL .lgl (Ctrl O)"><svg class="big"><use href="#i-open"/></svg><span class="lbl">Ouvrir</span></button>
+      <button class="tb" id="lg-sauve" title="Enregistrer les équations (Ctrl S)"><svg class="big"><use href="#i-save"/></svg><span class="lbl">Enregistrer</span></button>
+      <button class="tb" id="lg-ex" title="Montages prêts à essayer"><svg class="big"><use href="#i-book"/></svg><span class="lbl">Exemples</span></button>
+    </div></div>
+    <div class="tgroup"><span class="glabel">Texte</span><div class="row">
+      <button class="tb" id="lg-annule" title="Annuler la dernière modification (Ctrl Z)"><svg class="big"><use href="#i-undo"/></svg><span class="lbl">Défaire</span></button>
+      <button class="tb" id="lg-refait" title="Rétablir la modification annulée (Ctrl Y)"><svg class="big"><use href="#i-redo"/></svg><span class="lbl">Rétablir</span></button>
+    </div></div>
+    <div class="tgroup"><span class="glabel">Simulation</span><div class="row">
+      <button class="tb" id="lg-horl" title="Donner un front d'horloge"><svg class="big"><use href="#i-front"/></svg><span class="lbl">Horloge</span></button>
+      <button class="tb" id="lg-zero" title="Entrées à 0 et mémoires comme à la mise sous tension"><svg class="big"><use href="#i-erase"/></svg><span class="lbl">Repos</span></button>
+    </div></div>
+    <div class="tgroup"><span class="glabel">Résultat</span><div class="row">
+      <button class="tb primary" id="lg-jed" title="Fabriquer le fichier des fusibles"><svg class="big"><use href="#i-code"/></svg><span class="lbl">Créer .jed</span></button>
+      <button class="tb go" id="lg-envoi" title="Mettre le .jed dans le tampon et passer à la programmation"><svg class="big"><use href="#i-write"/></svg><span class="lbl">Vers puce</span></button>
+    </div></div>
+    <div class="tbright"><div class="tbicons"><button class="iconbtn" id="lg-aide" title="Le langage LogiGAL (F1)"><svg class="ico"><use href="#i-help"/></svg></button><button class="iconbtn" id="lg-theme" title="Thème clair / sombre"><svg class="ico"><use href="#i-sun"/></svg></button></div></div>
+  </nav>
+  <div class="corps3">
+    <aside class="gliste">
+      <label class="search"><svg class="ico"><use href="#i-cmd"/></svg><input id="lg-cherche" placeholder="16V8, Lattice, ATF22V10…" aria-label="Chercher une GAL" spellcheck="false"></label>
+      <div class="filtre" id="lg-filtre" role="group" aria-label="Filtrer par couleur"></div>
+      <div class="filtre deux" id="lg-tri" role="group" aria-label="Grouper la liste"><button data-g="puce">Par puce</button><button data-g="marque">Par fabricant</button></div>
+      <div class="refs" id="lg-liste"></div>
+      <div class="cle"><span><i class="dot vert"></i>programmable avec GravéoCraft</span><span><i class="dot orange"></i>possible, pilote pas encore écrit</span><span><i class="dot rouge"></i>pas possible avec le TOP853</span></div>
+    </aside>
+    <main class="centre">
+      <div class="tete"><h1 id="lg-nom" data-notr></h1><span class="badge" id="lg-couleur"></span><span class="badge" id="lg-etat"></span><span class="sub" id="lg-mode"></span></div>
+      <div class="onglets" role="tablist" id="lg-bas" aria-label="Vues du montage"></div>
+      <div class="ed" id="lg-ed" data-notr><div class="in"><div class="num" id="lg-num" aria-hidden="true"></div><div class="pile"><pre id="lg-col" aria-hidden="true"></pre><textarea id="lg-src" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div></div></div>
+      <div class="vue" id="lg-vue" role="tabpanel"></div>
+    </main>
+    <aside class="broches" id="lg-insp"></aside>
+  </div>
+  <footer class="status"><span id="lg-jl"></span><span class="grow"></span><span id="lg-fic" data-notr></span></footer>
+  <div class="gmenu" id="lg-menu" hidden></div>
+  <div class="ac" id="lg-ac" role="listbox" aria-label="Propositions" hidden></div>
 </div>
 
 <!-- ===== fenêtre : ouverture ou enregistrement d'un fichier (se ferme seule) ===== -->
@@ -364,5 +417,6 @@
 <script src="js/i18n.js"></script>
 <script src="js/rapport.js"></script>
 <script src="js/app.js"></script>
+<script src="js/logigal.js"></script>
 </body>
 </html>

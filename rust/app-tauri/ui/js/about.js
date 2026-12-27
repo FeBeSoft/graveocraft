@@ -40,6 +40,7 @@ Composants tiers (licences compatibles avec la GPL-3) :
 - Tauri, serde, serde_json, ureq, rfd, base64 : MIT ou Apache-2.0
 - serialport : MPL-2.0
 - libloading : ISC
+- galette (pose des fusibles des GAL) : MIT, © 2019 Simon Frankau
 - polices Inter et JetBrains Mono : SIL Open Font License 1.1 (fichier LICENCE-polices-OFL.txt)`,
 
   // GravéoCraft peut envoyer un rapport : phrase de la déclaration commune à compléter, ici seulement
@@ -66,6 +67,7 @@ La recherche d'une datasheet en ligne et les liens ne s'ouvrent que sur votre cl
     ['Tauri', 'tauri', "Cadre de l'application de bureau", 'https://tauri.app/'],
     ['serialport-rs', 'serialport', 'Accès au port COM du TOP853', 'https://github.com/serialport/serialport-rs'],
     ['libloading', 'libloading', 'Chargement des pilotes (DLL)', 'https://github.com/nagisa/rust_libloading'],
+    ['galette', '', 'Pose des fusibles des GAL (Simon Frankau)', 'https://github.com/simon-frankau/galette'],
     ['Inter', '', "Police de l'interface", 'https://rsms.me/inter/'],
     ['JetBrains Mono', '', 'Police du tampon hexadécimal', 'https://www.jetbrains.com/lp/mono/'],
     ['Rust', '', 'Langage du moteur et des pilotes', 'https://www.rust-lang.org/'],
@@ -73,7 +75,7 @@ La recherche d'une datasheet en ligne et les liens ne s'ouvrent que sur votre cl
 
   thanks: `Merci à Michael Büsch, l'auteur de Toprammer, qui a ouvert la voie pour la famille TOP, et aux auteurs de minipro et d'IMSProg pour leurs idées d'interface et d'architecture.
 
-Merci aux équipes de Rust, de Tauri et de serialport, à la communauté RC2014 et aux passionnés d'informatique rétro qui documentent encore ces composants, ainsi qu'à primrosebank.net, qui conserve la documentation du TOP853 et de TopWin6.
+Merci aux équipes de Rust, de Tauri et de serialport, à Simon Frankau pour galette, à la communauté RC2014 et aux passionnés d'informatique rétro qui documentent encore ces composants, ainsi qu'à primrosebank.net, qui conserve la documentation du TOP853 et de TopWin6.
 
 Et merci à vous d'utiliser GravéoCraft : vos retours (onglet Contact) aident à valider de nouvelles puces.`,
 

@@ -1,0 +1,16 @@
+# galette, de Simon Frankau (licence MIT, voir LICENSE), révision af529870729b1da8794b002cd522f5bf2d53f230 de
+# https://github.com/simon-frankau/galette : sources de la bibliothèque inchangées, sans le programme en ligne de commande.
+# La version 0.3.0 de crates.io, plus ancienne, se trompe sur les 22V10 : ne pas y revenir.
+[package]
+name = "galette"
+version = "0.3.0"
+authors = ["Simon Frankau <sgf@arbitrary.name>"]
+edition = "2018"
+license = "MIT"
+description = "A GAL assembler, largely galasm-compatible and written in Rust."
+repository = "https://github.com/simon-frankau/galette"
+publish = false
+
+[dependencies]
+itertools = "0.9.0"
+thiserror = "1.0.23"

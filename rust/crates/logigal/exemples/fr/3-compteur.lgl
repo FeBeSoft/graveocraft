@@ -1,0 +1,24 @@
+# Compteur 4 bits avec remise à zéro et validation
+# « := » garde la valeur jusqu'au front d'horloge suivant
+puce ATF16V8B
+
+broche 1  = H                 # horloge, imposée par la puce
+broche 2  = RAZ
+broche 3  = COMPTE
+broche 11 = /OE               # validation, imposée par la puce
+broche 19..16 = Q3..Q0
+broche 14 = RETENUE
+
+groupe valeur = Q3..Q0
+
+Q0 := non RAZ et (Q0 oux COMPTE)
+Q1 := non RAZ et (Q1 oux (COMPTE et Q0))
+Q2 := non RAZ et (Q2 oux (COMPTE et Q1 et Q0))
+Q3 := non RAZ et (Q3 oux (COMPTE et Q2 et Q1 et Q0))
+RETENUE = COMPTE et valeur = 15
+
+essai RAZ horloge    -> valeur=0
+essai COMPTE horloge -> valeur=1
+essai COMPTE horloge -> valeur=2
+essai horloge        -> valeur=2
+essai COMPTE horloge -> valeur=3 RETENUE=0

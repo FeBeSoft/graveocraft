@@ -1,0 +1,14 @@
+[package]
+name = "logigal"
+version = "0.1.0"
+edition = "2021"
+description = "LogiGAL : équations de GAL en français, réduction, simulation et fichier .jed"
+license = "GPL-3.0-or-later"
+authors = ["Emmanuel Firre <graveocraft@fe-be.fr>"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+galette = { path = "../galette" }
+
+[dev-dependencies]
+serde_json = "1"

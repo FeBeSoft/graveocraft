@@ -1,0 +1,17 @@
+# The same kind of decoder, with common mistakes
+chip ATF16V8B
+
+pin 1..5 = A15..A11
+pin 6    = /MREQ
+pin 7    = /RD
+pin 9    = RESET
+pin 10   = INT
+pin 19   = /ROM_CS
+pin 18   = /RAM_CS
+
+group address = A15..A11
+
+ROM_CS = MRQ and address in 0x0000..0x7FFF
+RAM_CS = MREQ and (RD or address in 0x8000..0x83FF
+ROM_CS = RD
+RD     = MREQ

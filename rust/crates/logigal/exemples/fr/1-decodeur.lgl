@@ -1,0 +1,24 @@
+# Décodeur d'adresses pour une carte 8 bits
+puce ATF16V8B
+
+broche 1..5 = A15..A11        # les 5 bits du haut
+broche 6..8 = /MREQ, /RD, /WR # la barre : actif à 0
+
+broche 19 = /ROM_OE
+broche 18 = /ROM_CS           # 32 Ko en 0000
+broche 17 = /RAM_CS           # 24 Ko en 8000
+broche 16 = /ÉCRAN_CS         # 2 Ko en E000
+
+groupe adresse = A15..A11
+variable accès = MREQ et (RD ou WR)
+
+ROM_CS   = MREQ et adresse dans 0x0000..0x7FFF
+RAM_CS   = accès et adresse dans 0x8000..0xDFFF
+ÉCRAN_CS = accès et adresse dans 0xE000..0xE7FF
+ROM_OE   = ROM_CS et RD
+
+essai adresse=0x0000 MREQ RD -> ROM_CS=1 ROM_OE=1 RAM_CS=0
+essai adresse=0x9000 MREQ WR -> RAM_CS=1 ROM_CS=0
+essai adresse=0xE000 MREQ RD -> ÉCRAN_CS=1 RAM_CS=0
+essai adresse=0xE800 MREQ RD -> ÉCRAN_CS=0 RAM_CS=0
+essai adresse=0x0000 RD      -> ROM_CS=0

@@ -9,6 +9,7 @@
 #![windows_subsystem = "windows"]
 
 mod dialogue;
+mod equations;
 mod rapport;
 mod web;
 
@@ -371,6 +372,7 @@ async fn save_file(app: AppHandle, state: State<'_, AppState>, name: String, byt
         Some("log") => (&state.paths.logs, &["txt", "log"]),
         Some("hex") => (&state.paths.documents, &["hex"]),
         Some("jed") => (&state.paths.documents, &["jed"]),
+        Some("lgl") => (&state.paths.documents, &["lgl"]),
         Some("gci") | Some("gcimg") => (&state.paths.documents, &["gci"]),
         Some("gcp") => (&state.paths.documents, &["gcp"]),
         Some("txt") => (&state.paths.documents, &["txt", "c", "h"]),
@@ -505,6 +507,7 @@ fn main() {
     let drivers = gc_host::load_all(&paths.drivers, &mut load_errors);
     tauri::Builder::default()
         .manage(AppState { drivers, load_errors, paths, session: Mutex::new(None), canceller: Mutex::new(None) })
+        .manage(equations::Equations::default())
         .invoke_handler(tauri::generate_handler![
             boot,
             set_title,
@@ -526,7 +529,12 @@ fn main() {
             languages,
             write_file,
             read_file,
-            check_update
+            check_update,
+            equations::logigal_puces,
+            equations::logigal_analyse,
+            equations::logigal_geste,
+            equations::logigal_jed,
+            equations::logigal_exemples
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de GraveoCraft");

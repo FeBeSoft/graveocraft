@@ -1,0 +1,24 @@
+# 4-bit counter with clear and count enable
+# ":=" holds the value until the next clock edge
+chip ATF16V8B
+
+pin 1  = CLK               # clock, set by the chip
+pin 2  = CLEAR
+pin 3  = COUNT
+pin 11 = /OE               # output enable, set by the chip
+pin 19..16 = Q3..Q0
+pin 14 = CARRY
+
+group value = Q3..Q0
+
+Q0 := not CLEAR and (Q0 xor COUNT)
+Q1 := not CLEAR and (Q1 xor (COUNT and Q0))
+Q2 := not CLEAR and (Q2 xor (COUNT and Q1 and Q0))
+Q3 := not CLEAR and (Q3 xor (COUNT and Q2 and Q1 and Q0))
+CARRY = COUNT and value = 15
+
+test CLEAR clock -> value=0
+test COUNT clock -> value=1
+test COUNT clock -> value=2
+test clock       -> value=2
+test COUNT clock -> value=3 CARRY=0

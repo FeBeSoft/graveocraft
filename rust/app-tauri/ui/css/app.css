@@ -652,6 +652,10 @@ a.lnk:hover, .lnk:hover { text-decoration:underline; }
   .toolbar { gap:4px; } .tgroup { padding-right:4px; } .tgroup .row { gap:2px; }
   .toolbar .tb { width:67px; } .toolbar .tb .lbl { font-size:11px; }
 }
+@media (max-width: 1350px) {
+  .toolbar { padding-left:8px; padding-right:8px; gap:3px; } .tgroup { padding-right:3px; } .tgroup .row { gap:0; }
+  .toolbar .tb { width:61px; padding-left:0; padding-right:0; } .toolbar .tb .lbl { font-size:10.5px; } .toolbar .tbarrow { width:16px; }
+}
 /* peu de hauteur : barre d'icônes, bandeau et journal plus compacts */
 @media (max-height: 800px) {
   .toolbar { padding:5px 12px; }
