@@ -56,6 +56,14 @@ Les autres suivent la même méthode mais n'ont pas encore été validées, et l
 
 La [liste complète par familles](https://graveocraft.fe-be.fr/#puces) est sur le site. Si vous essayez une autre puce, le logiciel vous propose un rapport à nous envoyer.
 
+## Et la suite / What's next
+
+Seul le TOP853 est géré aujourd'hui. Le XGecu T48 et les PICkit 2 et 3 sont prévus ensuite. Un programmateur maison est aussi à l'étude : matériel ouvert, base RP2350B, avec des adaptateurs à fabriquer soi-même, par exemple pour lire des cartouches de consoles rétro. Rien de tout cela n'est encore codé ni construit, et il n'y a pas de date.
+
+Vous avez un autre programmateur dans un tiroir ? Dites-nous lequel dans les [Discussions](https://github.com/FeBeSoft/graveocraft/discussions) ou les [Issues](https://github.com/FeBeSoft/graveocraft/issues). Un essai sur une puce, une idée, une traduction ou un bout de code nous aident aussi.
+
+*Only the TOP853 is supported today. The XGecu T48 and PICkit 2 and 3 are planned next. A home-made programmer is also being studied: open hardware, based on an RP2350B, with adapters you build yourself, for example to read retro console cartridges. None of this is coded or built yet, and there is no date. If you own another programmer, tell us which one in the [Discussions](https://github.com/FeBeSoft/graveocraft/discussions) or [Issues](https://github.com/FeBeSoft/graveocraft/issues). Chip tests, ideas, translations and code are welcome too.*
+
 ## Compiler / Build
 
 Il faut [Rust](https://rustup.rs) et, sous Windows, les outils C++ de Visual Studio.
